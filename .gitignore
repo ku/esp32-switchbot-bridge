@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.pyc
+/source/build*/
+/source/sdkconfig
+/source/sdkconfig.old
+/source/managed_components/
+.env
+.env.*
+*.pem
+*.key
+*.log
+gadget-private-*

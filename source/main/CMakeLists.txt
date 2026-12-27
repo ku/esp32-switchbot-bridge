@@ -1,0 +1,1 @@
+idf_component_register(SRCS "main.c" "bridge.c" "https.c" "curtain.c" "cJSON.c" INCLUDE_DIRS "." PRIV_REQUIRES esp_wifi esp_event esp_netif esp_http_server esp_https_server mbedtls nvs_flash esp_timer esp_driver_uart bt lwip esp_system)
