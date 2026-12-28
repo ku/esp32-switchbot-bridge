@@ -1,0 +1,17 @@
+diff --git a/esp32/tools/board.sh b/esp32/tools/board.sh
+index 8a6bfd6b..602ada07 100755
+--- a/esp32/tools/board.sh
++++ b/esp32/tools/board.sh
+@@ -149,6 +149,12 @@ case "$BOARD" in
+     # The C6's own USB-Serial-JTAG.
+     PORTS="/dev/cu.usbmodem* /dev/ttyACM*"
+     ;;
++  hw678-n16r8)
++    TARGET=esp32s3
++    DEFAULTS="$DEFAULTS;devices/sdkconfig.$BOARD"
++    # HW678 clone: CH343P USB-UART bridge plus native USB-Serial-JTAG.
++    PORTS="/dev/cu.usbmodem* /dev/ttyACM* /dev/cu.usbserial-* /dev/cu.wchusbserial* /dev/ttyUSB*"
++    ;;
+   espressif-s3-devkitc-1)
+     TARGET=esp32s3
+     DEFAULTS="$DEFAULTS;devices/sdkconfig.$BOARD"

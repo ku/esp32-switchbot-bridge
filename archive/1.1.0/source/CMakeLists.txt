@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22)
+set(PROJECT_VER "1.1.0")
+set(MINIMAL_BUILD ON)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(curtain_close)

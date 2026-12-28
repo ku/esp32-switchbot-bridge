@@ -1,0 +1,28 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>カーテン操作｜HW678</title><link rel="stylesheet" href="/style.css">
+<body><main><header><span>HW678　/　CURTAIN 3</span><span id="badge">USB 未接続</span></header>
+<h1>カーテン操作</h1><p>声で片開きのカーテンを開閉するための初期設定です。<br>基板とカーテンを近づけ、スマホのSwitchBotアプリを閉じてください。</p>
+<section><h2><b>1</b> USBで接続</h2><p>Chromeで「USB Single Serial」を選択します。写真の左下の端子を使います。</p>
+<button id="link">基板に接続</button> <button class="alt" id="disconnect" disabled>切断</button>
+<p id="status" role="status">接続待ち</p></section>
+<section><h2><b>2</b> カーテンを選択</h2><p>約9秒間検索します。SwitchBotアプリのデバイス情報で、BLE MACの末尾6桁が一致する機器を選択してください。</p>
+<button id="scan" disabled>カーテン3を検索</button>
+<label>操作するカーテン<select id="target" disabled><option value="">未選択</option></select></label>
+<p id="found" role="status"></p></section>
+<section><h2><b>3</b> Echoと同じネットワークに接続</h2>
+<p>2.4 GHz対応のWPA2／WPA3ネットワークを使ってください。ゲストWi-Fiや端末間通信の遮断は機器検出を妨げます。</p>
+<label>Wi-Fi名（SSID）<input id="ssid" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<label>Wi-Fiパスワード<input type="password" id="pw" autocomplete="off" maxlength="63"></label>
+<p>設定はUSBで基板だけに送り、基板内の暗号化されていない設定領域に保存します。信頼できる家庭内LANでのみ使ってください。同じLANの機器からも開閉指示を送れます。</p>
+<button id="save" disabled>保存して基板を再起動</button><p id="wifi" role="status"></p><a id="lan" hidden target="_blank" rel="noopener noreferrer">LAN接続を確認（照明一覧を表示）</a><p>別タブに「カーテン操作」を含む文字列が表示されれば、このブラウザから基板へ通信できています。開閉は行いません。</p></section>
+<section><h2><b>4</b> 動作を確認</h2><p>周囲に人や物がないことを確認してください。テストを実行すると実際に動きます。停止はSwitchBotアプリを使います。</p>
+<button id="closeCurtain" disabled>閉じるテスト</button> <button id="openCurtain" disabled>開けるテスト</button> <button class="alt" id="refresh" disabled>状態を確認</button>
+<p id="result" role="status"></p>
+<h3>Alexaアプリでの設定</h3><ol>
+<li>Echoに「アレクサ、デバイスを探して」と話しかけます。アプリの「デバイス」から追加する場合は「＋」→「デバイスを追加」→「その他」から検索します。</li>
+<li>「カーテン操作」が照明として見つかったら、照明グループに入れずに保存します。オンで閉じ、オフで開きます。</li>
+<li>「その他」→「定型アクション」→「＋」を開き、音声の実行条件に <strong>カーテン閉めて</strong> と入力します。「アレクサ」は入力しません。</li>
+<li>アクションで「スマートホーム」→「カーテン操作」→「電源 オン」を選び保存します。</li><li>同様に「カーテン開けて」には「カーテン操作」の電源オフを指定します。</li></ol>
+<p>「アレクサ、カーテン閉めて」で試してください。照明全体のオン・オフ指示でも動く可能性があります。設置後は基板に常時USB電源が必要です。</p>
+<h3>LAN通信の履歴</h3><p>USB接続中の直近12件です。送信元は特定できません。検索応答の回数には重複が含まれます。照明一覧は専用URLへの要求のみ記録されます。</p><ol id="echo" role="log"></ol>
+</section><footer>HW678-CLOSE 1.1.0　·　ローカル設定　<button class="alt" id="clear" disabled>基板の接続設定を消去</button></footer></main>
+<script src="/ui.js"></script></body></html>
