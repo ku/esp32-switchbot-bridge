@@ -1,4 +1,6 @@
-# Curtain 3 · HW678 Web 1.4.0
+# Curtain 3 · HW678 Web 1.4.1
+
+[省電力設定・検証方法](POWER.md) · v1.4.0 から派生した試験版です。実機への導入は保留中です。
 
 日本国内用 ESP32-S3 N16R8 向け。既存の Alexa / Hue、Muse の開閉、Wi-Fi JP 設定を維持する構成です。Muse の家庭内 LAN トンネル、クラウド OTA は無効です。preview.html はファイルとして開くと模擬動作し、基板には送信しません。
 

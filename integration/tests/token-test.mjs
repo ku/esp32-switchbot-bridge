@@ -17,7 +17,7 @@ const port={
 navigator.serial={requestPort:async()=>port,addEventListener(){}};
 await import('../setup/token.js');
 await get('check').onclick();assert(get('secret').disabled);assert.equal(sends,0);
-ver='1.4.0+ge09d853c.dirty';await get('check').onclick();
+ver='1.4.1+ge09d853c.dirty';await get('check').onclick();
 assert(!get('secret').disabled);
 get('secret').value='invalid';get('secret').oninput();assert(get('send').disabled);
 get('secret').value='mgst_'+'A'.repeat(43);get('secret').oninput();assert(!get('send').disabled);
