@@ -1,0 +1,125 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Curtain · リビング</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ee;color:#203c39;font:15px/1.55 system-ui,sans-serif}main{margin:auto;width:min(950px,93%);padding:32px 0}
+header,.row,label{display:flex;justify-content:space-between;align-items:center;gap:9px}header{margin-bottom:24px}h1{font-size:26px;letter-spacing:-1px;margin:0}h2{font-size:18px;margin:0}small,.hint,footer{color:#596f69;font-size:13px}small{font-weight:600;letter-spacing:.1em}#link{font-size:13px;background:#deede3;padding:7px 12px;border-radius:25px}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}section{padding:22px;background:white;border:1px solid #e4e6df;border-radius:22px;margin-bottom:14px}
+button,input{font:inherit;accent-color:#17655b;max-width:100%}button{border:0;cursor:pointer;background:#16665c;color:white;border-radius:13px;padding:12px 16px;font-weight:600}button:disabled{opacity:.45;cursor:default}button:active{transform:scale(.97)}.light{background:#eaf3ee;color:#17584f;padding:9px 13px}.controls button{flex:1;padding:15px 0}#stop{color:#873c25;background:#ffe9dc}
+svg{display:block;width:100%;border-radius:14px;margin:16px 0;background:#cbe1db}#fabric{transition:width .65s ease}strong{font-size:30px}input[type=range]{width:100%;margin:15px 0}input[type=time]{background:#f2f4ef;border:0;color:inherit;padding:7px;border-radius:9px}
+label{margin:14px 0}input[type=checkbox]{width:19px;height:19px}label span{flex:1}hr{border:0;border-top:1px solid #e3e9e4;margin:18px 0}
+dl{margin:8px 0 0}dt,dd{padding:6px 0}dt{float:left;color:#5d7068}dd{text-align:right;margin:0}#notice{min-height:25px;margin:10px 0;color:#9a421d}summary{cursor:pointer;font-weight:600}footer{text-align:center}#ota{margin-top:14px}#file{display:block;margin-top:10px}#age{margin-top:4px}#pos{font-size:20px}#ble{font-size:13px}
+@media(max-width:700px){main{max-width:490px;padding:18px 0}.grid{display:block}section{padding:16px}header{margin-bottom:14px}h1{font-size:23px}svg{max-height:220px}}
+</style>
+<main><header><div><small>HW678　/　SWITCHBOT</small><h1>カーテン 3</h1></div><b id="link">接続中…</b></header>
+<div class="grid"><div><section>
+<div class="row"><div><small>測定した開度</small><br><strong id="level">—</strong></div><button class="light" data-c="refresh">↻ 状態を取得</button></div>
+<div class="hint" id="age">未取得</div>
+<svg viewBox="0 0 420 198" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#9ccdcc"/><stop offset="1" stop-color="#fff2c8"/></linearGradient>
+<pattern id="fold" width="27" height="200" patternUnits="userSpaceOnUse"><rect width="27" height="200" fill="#edc39c"/><path d="M3 0L0 200H13L10 0" fill="#ffdfb6"/><path d="M20 0L16 200H26L24 0" fill="#cf9979"/></pattern></defs>
+<rect width="420" height="198" fill="url(#sky)"/><circle cx="322" cy="56" r="28" fill="#ffefad"/>
+<path d="M0 105Q95 36 180 102T420 75V198H0" fill="#93b5a0"/><path d="M0 126Q62 78 177 130T420 104V198H0" fill="#588e80"/>
+<path d="M0 157Q100 101 213 162T420 128V198H0" fill="#28635b"/><path d="M210 0V198M0 191H420" stroke="#faf2d9" stroke-width="15"/>
+<rect id="fabric" width="420" height="188" rx="4" fill="url(#fold)" visibility="hidden"/><path d="M0 5H420" stroke="#665749" stroke-width="10"/>
+</svg>
+<div class="row controls"><button data-c="close">閉める</button><button id="stop" data-c="stop">■ 停止</button><button data-c="open">開ける</button></div>
+<div role="status" id="notice"></div><div class="row"><b>目標の開度</b><b id="pos">50%</b></div>
+<input id="range" aria-label="開度" type="range" value="50" min="0" max="100"><div class="row"><span class="hint">0% 全閉　100% 全開</span><button class="light" id="move">指定して動かす</button></div>
+<hr><div class="row"><span>最後の操作指示</span><b id="last">—</b></div><div class="row"><span>Bluetooth</span><b id="ble">—</b></div>
+<p class="hint">操作後は停止してから状態を再取得してください。停止指示にも通信時間がかかります。</p></section>
+<section><details><summary>ファームウェア更新　<span id="ver"></span></summary>
+<p class="hint">Muse 接続中に新しい署名済み muse-gadget.bin を選び、基板の BOOT を短く2回押してください。長押しは設定を消す場合があります。更新中は電源を切らないでください。</p>
+<input type="file" id="file" accept=".bin"><button disabled id="ota">更新はロック中</button><p id="report" role="status"></p></details></section></div>
+<div><section><div class="row"><h2>毎日の予約</h2><small id="clock">JST</small></div>
+<label><input id="eo" type="checkbox"><span>開ける</span><input id="o" type="time" value="07:00"></label>
+<label><input id="ec" type="checkbox"><span>閉める</span><input id="c" type="time" value="18:00"></label>
+<div class="row"><span id="saved" class="hint" role="status">日本時間で実行</span><button class="light" id="save">保存</button></div></section>
+<section><h2>デバイス情報</h2><dl><dt>カーテンの電池</dt><dd id="bat">—</dd><dt>Muse</dt><dd id="muse">—</dd><dt>Alexa / Hue 最終指示</dt><dd id="hue">—</dd><dt>Wi-Fi</dt><dd id="wifi">—</dd><dt>稼働時間</dt><dd id="up">—</dd><dt>空きメモリ</dt><dd id="heap">—</dd></dl></section>
+<section><details><summary>ショートカットから操作</summary><p>「URLの内容を取得」で <code id="url"></code> を POST し、ヘッダに X-Curtain を追加して値を 1 にします。</p><p>末尾は open、close、stop、position/50 などに変更できます。</p></details></section></div></div>
+<footer>同じLANの端末から認証なしで操作できます。信頼できるネットワークでお使いください。</footer></main>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),put=(i,v)=>$(i).textContent=v,demo=location.protocol==='file:';
+const fmt=n=>n<0?'同期待ち':[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');
+const ago=n=>n<0?'記録なし':n<60?n+'秒前':n<3600?Math.floor(n/60)+'分前':Math.floor(n/3600)+'時間前';
+const mock={level:64,battery:87,age:12,moving:0,last:64,ble:'ACCEPTED',open:-1,close:-1,jst:512,uptime:83412,rssi:-51,muse:1,hueAge:530,heap:4567890,version:'1.4.0',armed:0};
+let dirty=false,ws,lastSeen=0,upload=false,fetching=false;
+put('url',(demo?'http://curtain.local':location.origin)+'/v1/open');
+function show(s){
+ lastSeen=Date.now();
+ put('link',demo?'プレビュー · 模擬値':'● 接続中');
+ put('level',s.level<0?'—':s.level+'%');
+ $('fabric').setAttribute('visibility',s.level<0?'hidden':'visible');
+ $('fabric').setAttribute('width',420-3.8*s.level);
+ put('age',s.age<0?'未取得 · 状態を取得してください':ago(s.age)+'の測定　'+(s.moving?'動作中':'停止中'));
+ put('last',s.last===-3?'—':s.last===-1?'停止':s.last+'%');
+ put('ble',({IDLE:'待機中',ACCEPTED:'受理済み',QUEUED:'受付済み',CONNECTING:'接続中',SENT:'送信済み'})[s.ble]||'失敗 · '+s.ble);
+ put('bat',s.battery<0?'—':s.battery+'%');put('hue',ago(s.hueAge));put('wifi',s.rssi?s.rssi+' dBm':'—');
+ put('up',Math.floor(s.uptime/3600)+'時間 '+Math.floor(s.uptime/60)%60+'分');put('heap',Math.floor(s.heap/1024)+' KiB');
+ put('muse',s.muse?'接続中':'未接続');put('clock',fmt(s.jst)+' JST');put('ver','v'+s.version.split('+')[0]);
+ if(!dirty)for(const [key,v] of [['o',s.open],['c',s.close]]){
+  $('e'+key).checked=v>=0;if(v>=0)$(key).value=fmt(v);
+ }
+ $('ota').disabled=demo||upload||!s.muse||s.armed<1;
+ put('ota',demo?'プレビューでは更新不可':!s.muse?'Muse 接続待ち':s.armed?'更新する · 残り'+s.armed+'秒':'更新はロック中');
+}
+async function post(path,body){
+ const res=await fetch('/v1/'+path,{method:'POST',headers:{'X-Curtain':'1'},body,signal:AbortSignal.timeout(body?195000:10000)});
+ if(!res.ok)throw Error(await res.text());
+ return res.json();
+}
+async function command(c){
+ try{
+  if(demo){
+   if(c!=='refresh')mock.last=c==='stop'?-1:c==='open'?100:c==='close'?0:Number(c.split('/')[1]);
+   if(mock.last>=0)mock.level=mock.last;
+   mock.age=0;show(mock);
+  }else await post(c);
+  put('notice',demo?'プレビューのみ · 送信なし':'受付済み。Bluetooth の結果をご確認ください。');
+ }catch(e){put('notice',e.message==='BUSY'?'処理中です。5秒ほど待ってください。':'送信を確認できません');}
+}
+for(const b of document.querySelectorAll('[data-c]'))b.onclick=()=>command(b.dataset.c);
+$('range').oninput=()=>put('pos',$('range').value+'%');
+$('move').onclick=()=>command('position/'+$('range').value);
+for(const k of ['eo','ec','o','c'])$(k).oninput=()=>{dirty=true;put('saved','未保存');};
+function val(k){
+ if(!$('e'+k).checked)return 'off';
+ if(!$(k).value)return -1;
+ const [h,m]=$(k).value.split(':').map(Number);return h*60+m;
+}
+$('save').onclick=async()=>{
+ const a=val('o'),b=val('c');
+ if(a===-1||b===-1||(a===b&&a!=='off'))return put('saved','時刻を確認してください');
+ try{
+  if(demo){mock.open=a==='off'?-1:a;mock.close=b==='off'?-1:b;}
+  else await post('schedule/'+a+'/'+b);
+  dirty=false;put('saved',demo?'模擬保存':'保存しました');
+ }catch{put('saved','保存できませんでした');}
+};
+$('ota').onclick=async()=>{
+ const f=$('file').files[0];
+ if(demo||!f||!f.name.endsWith('.bin')||f.size>2097152||f.size<4096)return put('report','アプリの .bin を選んでください');
+ if(!confirm('署名とバージョンを検証後、基板を再起動しますか？'))return;
+ upload=true;$('ota').disabled=true;ws?.close();put('report','更新中 · 電源を切らないでください');
+ try{await post('update',f);put('report','再起動中です。接続後にバージョンを確認してください。');setTimeout(()=>location.reload(),16000);}
+ catch(e){put('report','更新未確認 · '+e.message);upload=false;}
+};
+async function tick(){
+ if(demo||upload||document.hidden)return;
+ if(Date.now()-lastSeen>8500){put('link','接続を確認中');$('ota').disabled=true;ws?.close();}
+ if(ws?.readyState===1){ws.send('status');return;}
+ if(fetching)return;
+ fetching=true;
+ try{
+  const r=await fetch('/v1/status',{signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error();show(await r.json());
+  if(!ws||ws.readyState===3){
+   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+   ws.onmessage=e=>show(JSON.parse(e.data));
+  }
+ }catch{put('link','通信待ち · 前回値');}
+ finally{fetching=false;}
+}
+if(demo)show(mock);
+else{tick();setInterval(tick,2500);document.addEventListener('visibilitychange',()=>document.hidden?ws?.close():tick());}
+</script></html>

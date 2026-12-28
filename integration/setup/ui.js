@@ -9,13 +9,14 @@ function controls(){
  $('scan').disabled=!free||state!=='UNBOUND';
  pick.disabled=$('scan').disabled||pick.length<2;
  $('bind').disabled=pick.disabled||!pick.value;
+ $('url').disabled=!free||state!=='BOUND';
  $('forget').disabled=!free||state!=='BOUND';
 }
 function reset(){pick.length=1;pick.value=''}
 function complete(msg){clearTimeout(timeout);busy='';say('note',msg);controls()}
 async function end(){
  const r=reader,p=port;
- reader=null;state='';say('diag','');say('next','');clearInterval(tick);reset();complete('');
+ say('address','');reader=null;state='';say('diag','');say('next','');clearInterval(tick);reset();complete('');
  try{await r?.cancel()}catch{}
  try{await p?.close()}catch{}
  port=null;controls();say('status','未接続');
@@ -29,7 +30,10 @@ async function send(cmd,action=''){
   try{await w.write(new TextEncoder().encode('>'+cmd+'\n'))}finally{w.releaseLock()}
  }catch{await end()}finally{writing=false;controls()}
 }
+$('url').onclick=()=>send('curtain.url');
 function line(t){
+ if(/^@URL http:\/\/(?:\d{1,3}\.){3}\d{1,3}\/$/.test(t)){say('address',t.slice(5));return;}
+ if(t==='@WAIT'){say('address','Wi-Fi 接続待ち');return;}
  const hb=t.match(/hb t=\d+s setup=([a-z_]+) wifi=(up|down) ws=(up|down) raw=(?:up|down) ble=([a-z_]+)/);
  if(hb){
   const [,stage,wifi,ws,ble]=hb;
