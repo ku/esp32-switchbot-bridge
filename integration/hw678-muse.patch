@@ -140,6 +140,32 @@ index d4167745..ff0c874d 100644
      network_proxy_wipe(r->buf, sizeof(r->buf));
      r->len = 0;
      r->overflow = false;
+diff --git a/esp32/main/wifi_mgr.c b/esp32/main/wifi_mgr.c
+index 0094352e..8c25bd9e 100644
+--- a/esp32/main/wifi_mgr.c
++++ b/esp32/main/wifi_mgr.c
+@@ -705,11 +705,21 @@ void wifi_mgr_init(void) {
+ 
+     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
++#if CONFIG_HW678_CURTAIN
++    // Use the driver JP profile and ignore country overrides advertised by APs.
++    ESP_ERROR_CHECK(esp_wifi_set_country_code("JP", false));
++    wifi_country_t jp = {0};
++    ESP_ERROR_CHECK(esp_wifi_get_country(&jp));
++    ESP_LOGI(TAG, "HW678 Wi-Fi country=%.2s ch=%u-%u policy=%s", jp.cc,
++             (unsigned)jp.schan, (unsigned)(jp.schan + jp.nchan - 1),
++             jp.policy == WIFI_COUNTRY_POLICY_MANUAL ? "manual" : "auto");
++#else
+     wifi_country_t country = {
+         .cc = "US", .schan = 1, .nchan = 13,
+         .policy = WIFI_COUNTRY_POLICY_MANUAL,
+     };
+     ESP_ERROR_CHECK(esp_wifi_set_country(&country));
++#endif
+     ESP_ERROR_CHECK(esp_wifi_start());
+ #if SOC_WIFI_SUPPORT_5G
+     ESP_ERROR_CHECK(esp_wifi_set_band_mode(WIFI_BAND_MODE_AUTO));
 diff --git a/esp32/tools/board.sh b/esp32/tools/board.sh
 index 8a6bfd6b..602ada07 100755
 --- a/esp32/tools/board.sh
@@ -158,12 +184,12 @@ index 8a6bfd6b..602ada07 100755
      TARGET=esp32s3
      DEFAULTS="$DEFAULTS;devices/sdkconfig.$BOARD"
 diff --git a/esp32/version.txt b/esp32/version.txt
-index 3eefcb9d..f0bb29e7 100644
+index 3eefcb9d..3a3cd8cc 100644
 --- a/esp32/version.txt
 +++ b/esp32/version.txt
 @@ -1 +1 @@
 -1.0.0
-+1.3.0
++1.3.1
 diff --git a/esp32/devices/sdkconfig.hw678-n16r8 b/esp32/devices/sdkconfig.hw678-n16r8
 new file mode 100644
 index 00000000..88ee2625

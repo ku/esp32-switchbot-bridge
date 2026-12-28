@@ -1,4 +1,4 @@
-> **Muse + Alexa 統合版 v1.3.0** は [integration/](integration/README.md) にあります。以下は旧版 v1.2.0 の説明です。
+> **Muse + Alexa 統合版 v1.3.1** は [integration/](integration/README.md) にあります。以下は旧版 v1.2.0 の説明です。
 
 # HW678-CLOSE 1.2.0
 ESP32-S3 HW678 N16R8 と片開きの SwitchBot カーテン3 用。Hue 互換の照明「カーテン操作」のオンで Bluetooth の全閉指示を送ります。オフで全開指示を送ります。照明の状態は起動後に最後に受理された指示から推定します。実位置とは異なる場合があります。Matter は使いません。Echo の機種やソフトウェアによっては検出できません。

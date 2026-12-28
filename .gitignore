@@ -11,3 +11,15 @@ __pycache__/
 *.key
 *.log
 gadget-private-*
+*.p12
+*.pfx
+*.der
+*.nvs
+*.dump
+*.backup
+*.zip
+**/build-*/
+**/managed_components/
+**/sdkconfig.old
+**/secrets.*
+**/credentials.*
