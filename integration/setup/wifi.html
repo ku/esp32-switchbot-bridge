@@ -1,0 +1,13 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wi-Fiを追加 · HW678</title><link rel="stylesheet" href="/style.css">
+<main><header><span>HW678　/　MUSE + ALEXA</span><span>1.4.3 · USB R2</span></header>
+<h1>Wi-Fiを追加</h1><p>ペアリングとカーテン登録を残し、接続に成功したネットワークを優先します。信頼できる家庭内LANでお使いください。</p>
+<section><h2><b>1</b> USBで基板を確認</h2><p>MacのChromeで「USB Single Serial」を選んでください。ほかの設定タブは閉じてください。</p>
+<button id="connect">基板に接続</button> <button id="end" class="alt" disabled>切断</button>
+<p id="status" role="status">未接続</p></section>
+<section><h2><b>2</b> 2.4 GHzの接続先</h2>
+<label>ネットワーク名（SSID）<input id="ssid" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label>Wi-Fiパスワード（8〜63バイト）<input id="pass" type="password" autocomplete="off" disabled></label>
+<p>パスワードはUSBで基板に直接送ります。接続成功時に基板の暗号化されていない設定領域に保存されます。</p>
+<button id="join" disabled>接続を試して保存</button><p role="status" id="result"></p><a id="url" hidden target="_blank" rel="noreferrer">操作画面を開く</a></section>
+</main><script src="/wifi.js"></script></html>

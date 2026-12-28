@@ -38,6 +38,7 @@ void hw678_poll(void){
 // Only the wired console can bind. Match both candidate index and suffix.
 bool hw678_console(const char *s){
  if(strncmp(s,"curtain.",8))return false;
+ if(!strncmp(s,"curtain.wifi ",13)){hw678_wifi_add(s+13);return true;}
  if(!strcmp(s,"curtain.power")){
   esp_pm_config_t cfg={0};
   wifi_ps_type_t ps;
