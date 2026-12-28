@@ -16,6 +16,7 @@
 #include "lwip/sockets.h"
 #include "hw678_control.h"
 #include "hw678.h"
+#include "hw678_led.h"
 
 #if !CONFIG_SECURE_SIGNED_ON_UPDATE || !CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
 #error HW678 requires signed OTA and rollback
@@ -33,6 +34,34 @@ static int jst(void){
  if(!synced)return -1;
  time_t t=time(NULL);
  return t<1735689600?-1:(int)(t/60)+540;
+}
+static atomic_uint led_word;
+void hw678_led_init(void){
+ uint32_t value=led_pack((hw678_led_t){25,0,1320,420});
+ nvs_handle_t h;
+ if(nvs_open("homehub",NVS_READONLY,&h)==ESP_OK){
+  uint32_t n;
+  if(nvs_get_u32(h,"curtain_led",&n)==ESP_OK && led_valid(led_unpack(n)))value=n;
+  nvs_close(h);
+ }
+ led_word=value;
+}
+unsigned hw678_led_peak(bool confirm){
+ hw678_led_t s=led_unpack(led_word);
+ return led_peak(s,s.mode==2?jst()%1440:-1,confirm);
+}
+static bool save_led(hw678_led_t s){
+ if(!led_valid(s)||atomic_exchange(&saving,true))return false;
+ uint32_t value=led_pack(s);
+ bool ok=value==led_word;
+ nvs_handle_t h;
+ if(!ok && nvs_open("homehub",NVS_READWRITE,&h)==ESP_OK){
+  ok=nvs_set_u32(h,"curtain_led",value)==ESP_OK && nvs_commit(h)==ESP_OK;
+  if(ok)led_word=value;
+  nvs_close(h);
+ }
+ saving=false;
+ return ok;
 }
 static bool valid(int p){
  int a=p&65535,b=(unsigned)p>>16;
@@ -84,12 +113,14 @@ static bool origin_ok(httpd_req_t *r){
 }
 static void snapshot(char *out,size_t cap){
  int l,b,m,a,t=sample_status(&l,&b,&m,&a),now=seconds(),h=hue,p=plan,ttl=armed-now;
+ hw678_led_t light=led_unpack(led_word);
  wifi_ap_record_t ap;
  int rssi=esp_wifi_sta_get_ap_info(&ap)==ESP_OK?ap.rssi:0;
  snprintf(out,cap,"{\"version\":\"%.31s\",\"uptime\":%d,\"heap\":%u,\"rssi\":%d,\"muse\":%d,\"hueAge\":%d,"
-  "\"level\":%d,\"battery\":%d,\"moving\":%d,\"age\":%d,\"last\":%d,\"ble\":\"%s\",\"open\":%d,\"close\":%d,\"jst\":%d,\"armed\":%d}",
+  "\"level\":%d,\"battery\":%d,\"moving\":%d,\"age\":%d,\"last\":%d,\"ble\":\"%s\",\"open\":%d,\"close\":%d,\"jst\":%d,\"armed\":%d,\"led\":[%d,%d,%d,%d]}",
   esp_app_get_description()->version,now,(unsigned)esp_get_free_heap_size(),rssi,!!noise_ctrl_is_connected(),
-  h<0?-1:now-h,l,b,m,t<0?-1:now-t,a,result(),(int)(int16_t)p,(int)(int16_t)((unsigned)p>>16),jst()%1440,ttl>0?ttl:0);
+  h<0?-1:now-h,l,b,m,t<0?-1:now-t,a,result(),(int)(int16_t)p,(int)(int16_t)((unsigned)p>>16),jst()%1440,ttl>0?ttl:0,
+  light.percent,light.mode,light.start,light.end);
 }
 esp_err_t live(httpd_req_t *r){
  if(r->method==HTTP_GET)return host_ok(r)&&origin_ok(r)?ESP_OK:ESP_FAIL;
@@ -184,6 +215,20 @@ esp_err_t dashboard(httpd_req_t *r){
  else if(!strncmp(path,"position/",9)){
   v=number(path+9,100);
   if(v<0)return fail(r,"400 Bad Request","POSITION");
+ }else if(!strncmp(path,"led/",4)){
+  char args[16];
+  if(strlen(path+4)>=sizeof args)return fail(r,"400 Bad Request","LED");
+  strcpy(args,path+4);
+  char *next=args;
+  int v[4];
+  for(int i=0;i<4;i++){
+   char *token=strsep(&next,"/");
+   if(!token || (v[i]=number(token,1439))<0)return fail(r,"400 Bad Request","LED");
+  }
+  hw678_led_t light={v[0],v[1],v[2],v[3]};
+  if(next || !led_valid(light))return fail(r,"400 Bad Request","LED");
+  if(!save_led(light))return fail(r,"503 Service Unavailable","SAVE");
+  return httpd_resp_sendstr(r,"{\"saved\":true}");
  }else if(!strncmp(path,"schedule/",9)){
   char args[12];
   if(strlen(path+9)>=sizeof args)return fail(r,"400 Bad Request","TIME");

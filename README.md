@@ -1,4 +1,4 @@
-# HW678 Curtain 3 · v1.4.1
+# HW678 Curtain 3 · v1.4.2
 
 [省電力プロファイルと測定手順](integration/POWER.md) · 実機未検証の開発版です。
 
