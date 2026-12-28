@@ -1,0 +1,22 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const nodes={},get=id=>nodes[id]??={value:'',length:1,add(item){this.item=item;this.length++}};
+const writes=[],port={open(){},readable:{getReader:()=>({read:()=>new Promise(()=>{})})},writable:{getWriter:()=>({write:b=>writes.push(new TextDecoder().decode(b)),releaseLock(){}})}};
+const env={document:{getElementById:get},navigator:{serial:{requestPort:async()=>port}},TextEncoder,TextDecoder,setInterval:()=>0,setTimeout,clearTimeout,confirm:()=>false,Option:class{constructor(t,v){this.value=v}}};
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../setup/ui.js'),'utf8'),env);
+const tick=()=>new Promise(r=>setImmediate(r));
+(async()=>{
+ await get('connect').onclick();await tick();
+ env.line('@CURTAIN WAIT IDLE WAIT');assert(get('scan').disabled);
+ env.line('hb t=541s setup=advertising wifi=down ws=down raw=down ble=advertising int=120K/14K');assert.match(get('next').textContent,/追加/);
+ env.line('hb t=546s setup=confirm wifi=down ws=down raw=down ble=connected int=120K/14K');assert.match(get('next').textContent,/BOOT/);
+ env.line('hb t=551s setup=done wifi=up ws=up raw=down ble=companion int=120K/14K');assert.match(get('diag').textContent,/Muse 接続済み/);
+ env.line('@CURTAIN UNBOUND IDLE WAIT');assert.equal(get('next').textContent,'');assert(!get('scan').disabled);
+ get('scan').onclick();await tick();env.line('@FOUND 0 123ABC -63 1');env.line('@DONE');
+ assert(get('bind').disabled);assert.equal(get('pick').value,'');
+ get('pick').value=get('pick').item.value;get('pick').onchange();assert(!get('bind').disabled);
+ get('bind').onclick();assert.equal(writes.length,2);
+ env.confirm=()=>true;get('bind').onclick();await tick();
+ assert.equal(writes.at(-1),'>curtain.bind 0 123ABC\n');env.line('@BOUND');await tick();
+ assert(get('scan').disabled);assert(get('bind').disabled);assert(!get('forget').disabled);
+ console.log('USB mock passed');
+})();

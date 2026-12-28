@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muse 初回設定 ｜ HW678</title><link rel="stylesheet" href="/style.css">
+<body><main><header><span>HW678　/　MUSE + ALEXA</span><span>1.3.0</span></header>
+<h1>Muse 初回設定</h1>
+<p>インストール済みのHW678に、Muse公式Web FlasherのUSB送信機能でSDKトークンを設定します。この画面にはファームの再書き込み機能はありません。</p>
+<section><h2><b>1</b> 基板を確認</h2><p>MacのChromeで「USB Single Serial」を選択してください。下側のUSB-Cを使用します。</p>
+<button id="check">USBでバージョン確認</button><p id="status" role="status">未接続</p></section>
+<section><h2><b>2</b> SDKトークンを設定</h2>
+<p><a href="https://gadgets.muse.ai/sdk-terms" target="_blank" rel="noreferrer">利用条件</a>を確認し、<a href="https://gadgets.muse.ai/settings/sdk-tokens" target="_blank" rel="noreferrer">MuseのSDKトークン管理</a>で発行します。チャットには貼らないでください。</p>
+<label>SDKトークン<input id="secret" type="password" disabled autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<p>このページではトークンを保存せず、USBで基板に渡します。基板には暗号化されていない状態で保存され、Museの認証に使用されます。設定済みの場合は再送不要です。</p>
+<button id="send" disabled>基板に送信して再起動</button><p id="result" role="status"></p></section>
+<section><h2><b>3</b> Museアプリとペアリング</h2><p>基板の再起動後、スマホのMuseアプリで Settings → Devices → Developer mode → Allow community devices をオンにします。Devices の「＋」から MuseGadget-XXXXXX を選びます。Bluetoothを有効にし、確認を求められたら基板のBOOTを短く押します。Echoと同じLANの2.4 GHz Wi-Fiを設定してください。</p>
+<p>ペアリング後にSwitchBotアプリでカーテン3のBLE MAC末尾6桁を確認し、SwitchBotアプリを閉じます。</p>
+<a href="/">カーテンの登録画面へ →</a></section></main>
+<script type="module" src="/token.js"></script></body></html>

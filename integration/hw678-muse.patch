@@ -1,0 +1,775 @@
+diff --git a/esp32/main/CMakeLists.txt b/esp32/main/CMakeLists.txt
+index 9195749a..c1d13470 100644
+--- a/esp32/main/CMakeLists.txt
++++ b/esp32/main/CMakeLists.txt
+@@ -241,6 +241,12 @@ if(CONFIG_HOMEHUB_VOICE)
+     endif()
+ endif()
+ 
++# IDF collects dependencies before Kconfig values are available.
++list(APPEND GADGET_REQUIRES esp_http_server esp_https_server)
++if(CONFIG_HW678_CURTAIN)
++    list(APPEND GADGET_SRCS "hw678_curtain.c" "hw678_bridge.c" "hw678_https.c")
++endif()
++
+ idf_component_register(
+     SRCS ${GADGET_SRCS}
+     INCLUDE_DIRS "."
+diff --git a/esp32/main/Kconfig.projbuild b/esp32/main/Kconfig.projbuild
+index d3da9ca7..1fd483ba 100644
+--- a/esp32/main/Kconfig.projbuild
++++ b/esp32/main/Kconfig.projbuild
+@@ -1247,3 +1247,8 @@ config MUSE_GADGET_TEST_BUILD
+         phone setup service (components/muse/muse_ble.c) works the same in every build.
+ 
+ endmenu
++
++config HW678_CURTAIN
++    bool "Enable HW678 local Hue and Curtain 3 commands"
++    depends on HOMEHUB_BLE_PERSISTENT && BT_NIMBLE_ROLE_CENTRAL
++    default n
+diff --git a/esp32/main/app.c b/esp32/main/app.c
+index 5f025862..1b236ffe 100644
+--- a/esp32/main/app.c
++++ b/esp32/main/app.c
+@@ -65,6 +65,9 @@
+ #endif
+ #include "device_key.h"
+ #include "wifi_mgr.h"
++#if CONFIG_HW678_CURTAIN
++#include "hw678.h"
++#endif
+ #include "wifi_known.h"
+ #include "network_proxy_tls.h"
+ #include "customer_product_info.h"
+@@ -5184,6 +5187,12 @@ static cJSON *on_ws_command(
+         return command_error("safe_mode", "SAFE mode: the Link's commands are off until it restarts normally");
+     }
+ #endif
++#if CONFIG_HW678_CURTAIN
++    if (!strncmp(command, "curtain.", 8)) {
++        cJSON *res = hw678_command(command, params);
++        return res ? res : command_error("unknown_command", "Unsupported curtain command");
++    }
++#endif
+ #if CONFIG_HOMEHUB_BLE_COMMANDS
+     if (ble_commands_handles(command)) {
+         return ble_commands_handle(command, params, request_id, session_generation);
+@@ -7959,6 +7968,9 @@ void app_run(void) {
+         owner_wipe_retire();   // a cleanup whose passcode save was still pending
+ #endif
+         run_deferred_resets();
++#if CONFIG_HW678_CURTAIN
++        if (wifi_mgr_is_connected()) hw678_poll();
++#endif
+ #if CONFIG_MUSE_GADGET_BLE_AUDIO
+         gadget_clear_poll();
+ #endif
+diff --git a/esp32/main/config_store.c b/esp32/main/config_store.c
+index a2b032c1..1a836f3f 100644
+--- a/esp32/main/config_store.c
++++ b/esp32/main/config_store.c
+@@ -580,6 +580,9 @@ bool config_clear_pairing(void) {
+     // committed setup), so they go only once it has.
+     static const char *const first[] = {"api_url", "api_url_v2", "noise_host", "rp_open"};
+     static const char *const keys[] = {
++#if CONFIG_HW678_CURTAIN
++        "curtain_ble",
++#endif
+         "rp_at", "rp_rt", "rp_auth", "rp_k", "rp_wifi", "rp_user",
+         "rp_api", "rp_api2", "rp_noise", "rp_hint", "rp_vm", "rp_svm", "rp_node", "rp_pairid", "rp_exp",
+         "rp_dk", "rp_dkid", "rp_bvm", "rp_bvk", TOKEN_JOURNAL_KEY,
+diff --git a/esp32/main/noise_control.cpp b/esp32/main/noise_control.cpp
+index b95bb6d5..7dbad1d9 100644
+--- a/esp32/main/noise_control.cpp
++++ b/esp32/main/noise_control.cpp
+@@ -2219,6 +2219,11 @@ static char *build_register_json(void) {
+ #endif
+ 
+     cJSON *commands = cJSON_CreateObject();
++#if CONFIG_HW678_CURTAIN
++    add_command(commands, "curtain.open", "Open the paired Curtain 3 fully. Returns queued, not travel confirmation.", nullptr, nullptr);
++    add_command(commands, "curtain.close", "Close the paired Curtain 3 fully. Returns queued, not travel confirmation.", nullptr, nullptr);
++    add_command(commands, "curtain.status", "Read binding and last BLE response, not actual position.", nullptr, nullptr);
++#endif
+     add_command(commands, "device.health",
+                 "Report Link health: battery level (percent), voltage, whether "
+                 "it is charging or on USB power (each null if not measurable), "
+@@ -2950,7 +2955,13 @@ static void handle_invoke_request(
+                              ? id_j->valuestring : nullptr;
+     const char *command = (cJSON_IsString(cmd_j) && cmd_j->valuestring)
+                           ? cmd_j->valuestring : "";
+-    if (!cJSON_IsObject(cmd_params)) cmd_params = nullptr;
++#if CONFIG_HW678_CURTAIN
++    // Keep malformed curtain arguments visible to the strict validator.
++    if (strncmp(command, "curtain.", 8) != 0)
++#endif
++    {
++        if (!cJSON_IsObject(cmd_params)) cmd_params = nullptr;
++    }
+ 
+     if (!request_id) {
+ #if CONFIG_MUSE_GADGET_BLE_SESSION
+diff --git a/esp32/main/sdk_token_console.c b/esp32/main/sdk_token_console.c
+index d4167745..ff0c874d 100644
+--- a/esp32/main/sdk_token_console.c
++++ b/esp32/main/sdk_token_console.c
+@@ -18,6 +18,9 @@
+ #include "muse_local_press.h"
+ #include "muse_restart.h"
+ #include "sdk_token_console.h"
++#if CONFIG_HW678_CURTAIN
++#include "hw678.h"
++#endif
+ #if CONFIG_HOMEHUB_PAIR_CONFIRM_CONSOLE
+ #include "pair_confirm_console.h"
+ #endif
+@@ -207,7 +210,14 @@ static void feed(line_reader_t *r, char c) {
+     r->buf[r->len] = '\0';
+     // update.arm (the wired console's arm: this link updates with no press) only here, the wired console's line
+     // reader: never a word another path relays.
+-    if (!r->overflow && r->buf[0] == '>' && !muse_local_press_console(r->buf + 1)) sdk_token_console_command(r->buf + 1);
++    if (!r->overflow && r->buf[0] == '>') {
++#if CONFIG_HW678_CURTAIN
++        if (!hw678_console(r->buf + 1))
++#endif
++        {
++            if (!muse_local_press_console(r->buf + 1)) sdk_token_console_command(r->buf + 1);
++        }
++    }
+     network_proxy_wipe(r->buf, sizeof(r->buf));
+     r->len = 0;
+     r->overflow = false;
+diff --git a/esp32/tools/board.sh b/esp32/tools/board.sh
+index 8a6bfd6b..602ada07 100755
+--- a/esp32/tools/board.sh
++++ b/esp32/tools/board.sh
+@@ -149,6 +149,12 @@ case "$BOARD" in
+     # The C6's own USB-Serial-JTAG.
+     PORTS="/dev/cu.usbmodem* /dev/ttyACM*"
+     ;;
++  hw678-n16r8)
++    TARGET=esp32s3
++    DEFAULTS="$DEFAULTS;devices/sdkconfig.$BOARD"
++    # HW678 clone: CH343P USB-UART bridge plus native USB-Serial-JTAG.
++    PORTS="/dev/cu.usbmodem* /dev/ttyACM* /dev/cu.usbserial-* /dev/cu.wchusbserial* /dev/ttyUSB*"
++    ;;
+   espressif-s3-devkitc-1)
+     TARGET=esp32s3
+     DEFAULTS="$DEFAULTS;devices/sdkconfig.$BOARD"
+diff --git a/esp32/version.txt b/esp32/version.txt
+index 3eefcb9d..f0bb29e7 100644
+--- a/esp32/version.txt
++++ b/esp32/version.txt
+@@ -1 +1 @@
+-1.0.0
++1.3.0
+diff --git a/esp32/devices/sdkconfig.hw678-n16r8 b/esp32/devices/sdkconfig.hw678-n16r8
+new file mode 100644
+index 00000000..88ee2625
+--- /dev/null
++++ b/esp32/devices/sdkconfig.hw678-n16r8
+@@ -0,0 +1,43 @@
++# HW678 ESP32-S3-DevKitC-1-compatible board, ESP32-S3-N16R8 module:
++# 16 MB quad flash, 8 MB octal PSRAM, WS2812 RGB LED on GPIO48 (GRB),
++# BOOT button on GPIO0, CH343P USB-UART bridge plus native USB.
++# Load last, after sdkconfig.defaults.
++CONFIG_IDF_TARGET="esp32s3"
++CONFIG_MUSE_DEVICE_MODEL_ID="muse-gadget-hw678-n16r8"
++CONFIG_MUSE_DEVICE_MODEL_NAME="ESP32-S3-DevKitC-1 HW678 N16R8"
++CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
++
++# Onboard addressable RGB LED on GPIO48, green first (GRB).
++CONFIG_HOMEHUB_LED_BACKEND_DEVKIT_GPIO27=y
++CONFIG_HOMEHUB_LED_STRIP_GPIO=48
++CONFIG_HOMEHUB_LED_RGB_ORDER=n
++# BOOT button, active low.
++CONFIG_HOMEHUB_BUTTON_GPIO=0
++
++# 16 MB flash. DIO is the safe mode for a clone board whose flash part
++# is unverified.
++CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
++CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
++CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
++CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
++
++# Octal PSRAM.
++CONFIG_SPIRAM=y
++CONFIG_SPIRAM_MODE_OCT=y
++CONFIG_SPIRAM_MODE_QUAD=n
++CONFIG_SPIRAM_SPEED_80M=y
++
++CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
++
++CONFIG_HW678_CURTAIN=y
++CONFIG_HOMEHUB_BLE_PERSISTENT=y
++CONFIG_HOMEHUB_TUNNEL=n
++CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2
++CONFIG_ESP_HTTPS_SERVER_ENABLE=y
++CONFIG_ESP_HTTPS_SERVER_EVENTS=y
++CONFIG_MBEDTLS_X509_CREATE_C=y
++CONFIG_MBEDTLS_X509_CRT_WRITE_C=y
++CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
++CONFIG_LWIP_MAX_SOCKETS=24
++CONFIG_HOMEHUB_BLE_COMMANDS=n
++CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=6144
+diff --git a/esp32/main/hw678.h b/esp32/main/hw678.h
+new file mode 100644
+index 00000000..e2a3c857
+--- /dev/null
++++ b/esp32/main/hw678.h
+@@ -0,0 +1,6 @@
++#pragma once
++#include <stdbool.h>
++#include "cJSON.h"
++void hw678_poll(void);
++bool hw678_console(const char *line);
++cJSON *hw678_command(const char *name, cJSON *params);
+diff --git a/esp32/main/hw678_bridge.c b/esp32/main/hw678_bridge.c
+new file mode 100644
+index 00000000..a504f365
+--- /dev/null
++++ b/esp32/main/hw678_bridge.c
+@@ -0,0 +1,146 @@
++#include <string.h>
++#include <stdio.h>
++#include <strings.h>
++#include <ctype.h>
++#include "freertos/FreeRTOS.h"
++#include "freertos/task.h"
++#include "esp_http_server.h"
++#include "esp_mac.h"
++#include "lwip/sockets.h"
++#include "cJSON.h"
++#include "hw678_control.h"
++
++static char serial[13],uuid[48],uid[32],bridge_id[18];
++// Only transient peer numbers go to UART. Do not print URLs, IPs or request bodies.
++static uint32_t peers[12];
++static portMUX_TYPE peer_lock=portMUX_INITIALIZER_UNLOCKED;
++static int peer(uint32_t ip){
++ int i;
++ portENTER_CRITICAL(&peer_lock);
++ for(i=0;i<12;i++)if(!peers[i]||peers[i]==ip){peers[i]=ip;break;}
++ portEXIT_CRITICAL(&peer_lock);
++ return i==12?0:i+1;
++}
++static bool address(char *ip){
++ esp_netif_ip_info_t info;
++ if(esp_netif_get_ip_info(station,&info)!=ESP_OK||!info.ip.addr)return false;
++ snprintf(ip,16,IPSTR,IP2STR(&info.ip));return true;
++}
++static void discovery(void *arg){
++ const char *group="239.255.255.250";
++ while(1){
++  int sock=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
++  struct sockaddr_in bindaddr={.sin_family=AF_INET,.sin_port=htons(1900),.sin_addr.s_addr=INADDR_ANY};
++  struct ip_mreq m={.imr_multiaddr.s_addr=inet_addr(group),.imr_interface.s_addr=INADDR_ANY};
++  if(sock>=0 && !bind(sock,(void*)&bindaddr,sizeof bindaddr)&&!setsockopt(sock,IPPROTO_IP,IP_ADD_MEMBERSHIP,&m,sizeof m)){
++   for(;;){
++    char buf[1100],ip[16];
++    struct sockaddr_in remote;socklen_t len=sizeof remote;
++    int n=recvfrom(sock,buf,sizeof(buf)-1,0,(void*)&remote,&len);
++    if(n<0)break;
++    buf[n]=0;
++    if(n<12||strncasecmp(buf,"M-SEARCH ",9)||!address(ip))continue;
++    for(int i=0;i<n;i++)buf[i]=tolower((unsigned char)buf[i]);
++    if(!strstr(buf,"ssdp:discover"))continue;
++    const char *basic="urn:schemas-upnp-org:device:Basic:1";
++    bool all=strstr(buf,"ssdp:all")!=NULL;
++    const char *st[2]={"upnp:rootdevice",basic};
++    bool reply[]={all||strstr(buf,"upnp:rootdevice"),all||strstr(buf,"urn:schemas-upnp-org:device:basic:1")};
++    for(int k=0;k<2;k++){
++     if(!reply[k])continue;
++     n=snprintf(buf,sizeof buf,"HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=100\r\nEXT:\r\nLOCATION: http://%s:80/description.xml\r\nSERVER: Linux/3.14.0 UPnP/1.0 IpBridge/1.24.0\r\nhue-bridgeid: %s\r\nST: %s\r\nUSN: uuid:%s::%s\r\n\r\n",ip,bridge_id,st[k],uuid,st[k]);
++     int sent=sendto(sock,buf,n,0,(void*)&remote,len);
++     printf("@NET %d SSDP %s %s\n",peer(remote.sin_addr.s_addr),k?"BASIC":"ROOT",sent==n?"SENT":"ERROR");
++     printf("@DISCOVERY\n");
++    }
++   }
++  }
++  if(sock>=0)close(sock);
++  vTaskDelay(pdMS_TO_TICKS(3000));
++ }
++}
++static esp_err_t respond(httpd_req_t *r){
++ char ip[16],out[1800];
++ if(!address(ip))return ESP_FAIL;
++ const char *uri=r->uri;
++ httpd_resp_set_type(r,"application/json");
++ if(r->method==HTTP_GET && !strcmp(uri,"/description.xml")){
++  httpd_resp_set_type(r,"text/xml");
++  snprintf(out,sizeof out,"<?xml version=\"1.0\" encoding=\"UTF-8\"?><root xmlns=\"urn:schemas-upnp-org:device-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><URLBase>http://%s:80/</URLBase><device><deviceType>urn:schemas-upnp-org:device:Basic:1</deviceType><friendlyName>Philips hue (%s)</friendlyName><manufacturer>Royal Philips Electronics</manufacturer><modelDescription>Philips hue Personal Wireless Lighting</modelDescription><modelName>Philips hue bridge 2012</modelName><modelNumber>929000226503</modelNumber><serialNumber>%s</serialNumber><UDN>uuid:%s</UDN><presentationURL>index.html</presentationURL></device></root>",ip,ip,serial,uuid);
++  printf("@DESCRIBE\n");
++  return httpd_resp_sendstr(r,out);
++ }
++ if(strncmp(uri,"/api",4)||(uri[4]&&uri[4]!='/'))return httpd_resp_send_404(r);
++ char body[512]={0};
++ if(r->content_len>=sizeof body)return httpd_resp_send_err(r,HTTPD_400_BAD_REQUEST,"size");
++ int pos=0;
++ while(pos<r->content_len){
++  int n=httpd_req_recv(r,body+pos,r->content_len-pos);
++  if(n<=0)return ESP_FAIL;
++  pos+=n;
++ }
++ if(r->method==HTTP_POST && (!strcmp(uri,"/api")||!strcmp(uri,"/api/"))){
++  return httpd_resp_sendstr(r,"[{\"success\":{\"username\":\"hw678local\"}}]");
++ }
++ const char *path=strstr(uri,"/lights");
++ if(r->method==HTTP_PUT && path && !strcmp(path,"/lights/1/state")){
++  if(strchr(body,'[')||!strchr(body,'{')||strchr(strchr(body,'{')+1,'{'))return httpd_resp_sendstr(r,"[]");
++  cJSON *j=cJSON_ParseWithOpts(body,NULL,true);
++  cJSON *on=cJSON_GetObjectItemCaseSensitive(j,"on");
++  if(!cJSON_IsBool(on)){cJSON_Delete(j);return httpd_resp_sendstr(r,"[]");}
++  bool trigger=cJSON_IsTrue(on);cJSON_Delete(j);
++  if(!request_move(trigger))return httpd_resp_sendstr(r,"[{\"error\":{\"type\":901,\"address\":\"/lights/1/state/on\",\"description\":\"busy\"}}]");
++  printf(trigger?"@ALEXA_ON\n":"@ALEXA_OFF\n");
++  snprintf(out,sizeof out,"[{\"success\":{\"/lights/1/state/on\":%s}}]",trigger?"true":"false");
++  return httpd_resp_sendstr(r,out);
++ }
++ if(r->method!=HTTP_GET)return httpd_resp_send_404(r);
++ bool on_state=last_closed();
++ char light[400];
++ snprintf(light,sizeof light,"{\"state\":{\"on\":%s,\"bri\":%d,\"alert\":\"none\",\"reachable\":true},\"type\":\"Dimmable light\",\"name\":\"Curtain\",\"modelid\":\"LWB010\",\"manufacturername\":\"Philips\",\"uniqueid\":\"%s\",\"swversion\":\"1.3.0\"}",on_state?"true":"false",on_state?254:0,uid);
++ if(path && !strcmp(path,"/lights/1"))return httpd_resp_sendstr(r,light);
++ if(path){snprintf(out,sizeof out,"{\"1\":%s}",light);printf("@LIGHTS\n");}
++ else {
++  char cfg[350];
++  snprintf(cfg,sizeof cfg,"{\"name\":\"HW678\",\"bridgeid\":\"%s\",\"ipaddress\":\"%s\",\"modelid\":\"BSB002\",\"swversion\":\"1941132080\",\"apiversion\":\"1.24.0\"}",bridge_id,ip);
++  if(strstr(uri,"/config"))return httpd_resp_sendstr(r,cfg);
++  snprintf(out,sizeof out,"{\"lights\":{\"1\":%s},\"groups\":{},\"config\":%s,\"sensors\":{},\"scenes\":{},\"schedules\":{},\"rules\":{}}",light,cfg);
++ }
++ return httpd_resp_sendstr(r,out);
++}
++static esp_err_t api(httpd_req_t *r){
++ struct sockaddr_in addr={0};socklen_t len=sizeof addr;
++ int id=0;
++ if(!getpeername(httpd_req_to_sockfd(r),(struct sockaddr*)&addr,&len)&&addr.sin_family==AF_INET)id=peer(addr.sin_addr.s_addr);
++ const char *u=r->uri;
++ const char *kind=!strcmp(u,"/description.xml")?"XML":strstr(u,"/state")?"STATE":strstr(u,"/lights/")?"LIGHT":strstr(u,"/lights")?"LIST":strstr(u,"/config")?"CONFIG":!strncmp(u,"/api",4)?"API":"OTHER";
++ const char *method=r->method==HTTP_PUT?"PUT":r->method==HTTP_POST?"POST":"GET";
++ const char *proto=r->user_ctx?"HTTPS":"HTTP";
++ printf("@NET %d %s %s %s\n",id,proto,method,kind);
++ esp_err_t err=respond(r);
++ printf("@NET %d %s TX %s\n",id,proto,err==ESP_OK?"DONE":"ERROR");
++ return err;
++}
++bool install_routes(httpd_handle_t h,bool secure){
++ static int marker;
++ httpd_method_t methods[]={HTTP_GET,HTTP_POST,HTTP_PUT};
++ for(int i=0;i<3;i++){
++  httpd_uri_t route={.uri="/*",.method=methods[i],.handler=api,.user_ctx=secure?&marker:NULL};
++  if(httpd_register_uri_handler(h,&route)!=ESP_OK)return false;
++ }
++ return true;
++}
++void network_start(void){
++ uint8_t m[6];ESP_ERROR_CHECK(esp_read_mac(m,ESP_MAC_WIFI_STA));
++ snprintf(serial,sizeof serial,"%02x%02x%02x%02x%02x%02x",m[0],m[1],m[2],m[3],m[4],m[5]);
++ snprintf(uuid,sizeof uuid,"2f402f80-da50-11e1-9b23-%s",serial);
++ snprintf(uid,sizeof uid,"%02x:%02x:%02x:%02x:%02x:%02x:00:01-01",m[0],m[1],m[2],m[3],m[4],m[5]);
++ snprintf(bridge_id,sizeof bridge_id,"%02X%02X%02XFFFE%02X%02X%02X",m[0],m[1],m[2],m[3],m[4],m[5]);
++ httpd_config_t config=HTTPD_DEFAULT_CONFIG();
++ config.uri_match_fn=httpd_uri_match_wildcard;config.stack_size=10240;
++ config.lru_purge_enable=true;config.max_open_sockets=4;config.ctrl_port=32768;
++ httpd_handle_t h=NULL;if(httpd_start(&h,&config)!=ESP_OK){printf("@NET HTTP_FAILED\n");return;}
++ if(!install_routes(h,false)){printf("@NET HTTP_FAILED\n");return;}
++ xTaskCreate(discovery,"ssdp",5120,NULL,4,NULL);
++ tls_start(bridge_id);
++}
+diff --git a/esp32/main/hw678_commands.inc b/esp32/main/hw678_commands.inc
+new file mode 100644
+index 00000000..5f33c890
+--- /dev/null
++++ b/esp32/main/hw678_commands.inc
+@@ -0,0 +1,24 @@
++// Only the two fixed actions and read-only status are exposed to Muse.
++cJSON *hw678_command(const char *name,cJSON *params){
++ bool close_it=!strcmp(name,"curtain.close");
++ bool status=!strcmp(name,"curtain.status");
++ if(!close_it&&!status&&strcmp(name,"curtain.open"))return NULL;
++ const char *error=NULL;
++ bool bound=configured();
++ if(params&&(!cJSON_IsObject(params)||params->child))error="No parameters allowed";
++ else if(!status&&!bound)error="Bind the curtain over USB first";
++ else if(!status&&!request_move(close_it))error="Curtain busy or unavailable";
++ cJSON *response=cJSON_CreateObject();
++ cJSON_AddBoolToObject(response,"ok",!error);
++ if(error){
++  cJSON *e=cJSON_AddObjectToObject(response,"error");
++  cJSON_AddStringToObject(e,"code","curtain_refused");
++  cJSON_AddStringToObject(e,"message",error);
++ }else{
++  cJSON *p=cJSON_AddObjectToObject(response,"payload");
++  cJSON_AddBoolToObject(p,"bound",bound);
++  if(status)cJSON_AddStringToObject(p,"last_ble_result",result());
++  else cJSON_AddStringToObject(p,"queued",close_it?"close":"open");
++ }
++ return response;
++}
+diff --git a/esp32/main/hw678_control.h b/esp32/main/hw678_control.h
+new file mode 100644
+index 00000000..0b5b1f0a
+--- /dev/null
++++ b/esp32/main/hw678_control.h
+@@ -0,0 +1,16 @@
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++#include "esp_netif.h"
++#include "host/ble_hs.h"
++void set_target(ble_addr_t address);
++bool request_move(bool close_it);
++bool last_closed(void);
++bool configured(void);
++const char *result(void);
++void network_start(void);
++extern esp_netif_t *station;
++#include "esp_http_server.h"
++void tls_start(const char *id);
++bool tls_ready(void);
++bool install_routes(httpd_handle_t server,bool secure);
+diff --git a/esp32/main/hw678_curtain.c b/esp32/main/hw678_curtain.c
+new file mode 100644
+index 00000000..d2990de2
+--- /dev/null
++++ b/esp32/main/hw678_curtain.c
+@@ -0,0 +1,142 @@
++#include <stdio.h>
++#include <string.h>
++#include <stdatomic.h>
++#include "freertos/FreeRTOS.h"
++#include "freertos/task.h"
++#include "freertos/queue.h"
++#include "esp_timer.h"
++#include "nimble/nimble_port.h"
++#include "nimble/nimble_port_freertos.h"
++#include "hw678_control.h"
++
++#define SB(n) BLE_UUID128_INIT(0x1b,0xc5,0xd5,0xa5,0x02,0,0xb8,0x9f,0xe6,0x11,0x4d,0x22,n,0,0xa2,0xcb)
++static const ble_uuid128_t tx_uuid=SB(2), rx_uuid=SB(3);
++static ble_addr_t target, candidates[12];
++static int count;
++static atomic_bool ready,busy,paired,scanning;
++static _Atomic(const char *) state="IDLE";
++static uint16_t tx,rx,end_handle,cccd;
++static atomic_int conn=BLE_HS_CONN_HANDLE_NONE;
++static atomic_uint generation;
++static TaskHandle_t worker;
++static int64_t last;
++static atomic_bool closing,closed;
++bool last_closed(void){return closed;}
++static portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
++
++bool configured(void){return ready && paired;}
++const char *result(void){return state;}
++void set_target(ble_addr_t address){target=address;paired=true;}
++static int found(struct ble_gap_event *e,void *arg){
++ if(e->type==BLE_GAP_EVENT_DISC_COMPLETE){scanning=false;printf("@DONE\n");return 0;}
++ if(e->type!=BLE_GAP_EVENT_DISC || !scanning || count>=12)return 0;
++ const uint8_t *p=e->disc.data;int len=e->disc.length_data;
++ for(int i=0;i<len && p[i]>0 && i+1+p[i]<=len;i+=1+p[i]){
++  if(p[i]<6 || p[i+1]!=0x16 || p[i+2]!=0x3d || p[i+3]!=0xfd)continue;
++  int model=p[i+4]&127;
++  if(model!=0x5b && model!=0x7b)continue;
++  ble_addr_t a=e->disc.addr;
++  for(int k=0;k<count;k++)if(!memcmp(a.val,candidates[k].val,6))return 0;
++  int id=count++;candidates[id]=a;
++  printf("@FOUND %d %02X%02X%02X %d %d\n",id,a.val[2],a.val[1],a.val[0],e->disc.rssi,!!(p[i+5]&64));
++  break;
++ }
++ return 0;
++}
++static void scan(void){
++ uint8_t own;
++ if(!ready || busy || scanning || ble_hs_id_infer_auto(0,&own)){printf("@BUSY\n");return;}
++ struct ble_gap_disc_params params={.itvl=96,.window=64,.passive=0,.filter_duplicates=0};
++ count=0;scanning=true;
++ if(ble_gap_disc(own,8500,&params,found,NULL)){scanning=false;printf("@SCANFAIL\n");}
++}
++static bool current(void *arg){return (uintptr_t)arg==generation && busy;}
++static void finish(const char *status){
++ state=status;
++ int handle=conn;
++ if(handle!=BLE_HS_CONN_HANDLE_NONE)ble_gap_terminate(handle,BLE_ERR_REM_USER_CONN_TERM);
++ xTaskNotifyGive(worker);
++}
++static int subscribed(uint16_t h,const struct ble_gatt_error *err,struct ble_gatt_attr *attr,void *arg){
++ if(!current(arg))return 0;
++ if(err->status){finish("SUBSCRIBE");return 0;}
++ // Curtain 3: unified action, normal speed, 0% open, 100% closed.
++ const uint8_t command[]={0x57,0x0f,0x45,0x01,0x05,0x00,closing?0x64:0x00};
++ state="SENT";
++ if(ble_gattc_write_no_rsp_flat(h,tx,command,sizeof command))finish("WRITE");
++ return 0;
++}
++static int descriptor(uint16_t h,const struct ble_gatt_error *err,uint16_t val,const struct ble_gatt_dsc *d,void *arg){
++ if(!current(arg))return 0;
++ if(!err->status){if(ble_uuid_u16(&d->uuid.u)==0x2902)cccd=d->handle;return 0;}
++ const uint8_t enable[]={1,0};
++ if(err->status!=BLE_HS_EDONE || !cccd || ble_gattc_write_flat(h,cccd,enable,2,subscribed,arg))finish("CCCD");
++ return 0;
++}
++static int characteristic(uint16_t h,const struct ble_gatt_error *err,const struct ble_gatt_chr *c,void *arg){
++ if(!current(arg))return 0;
++ if(!err->status){
++  if(rx && c->def_handle>rx && end_handle==0xffff)end_handle=c->def_handle-1;
++  if(!ble_uuid_cmp(&c->uuid.u,&tx_uuid.u))tx=c->val_handle;
++  if(!ble_uuid_cmp(&c->uuid.u,&rx_uuid.u))rx=c->val_handle;
++  return 0;
++ }
++ if(err->status!=BLE_HS_EDONE || !tx || !rx || ble_gattc_disc_all_dscs(h,rx,end_handle,descriptor,arg))finish("SERVICE");
++ return 0;
++}
++static int connected(struct ble_gap_event *e,void *arg){
++ if(!current(arg)){
++  if(e->type==BLE_GAP_EVENT_CONNECT && !e->connect.status)ble_gap_terminate(e->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
++  return 0;
++ }
++ switch(e->type){
++ case BLE_GAP_EVENT_CONNECT:
++  if(e->connect.status){finish("CONNECT");break;}
++  conn=e->connect.conn_handle;
++  if(ble_gattc_disc_all_chrs(conn,1,0xffff,characteristic,arg))finish("SERVICE");
++  break;
++ case BLE_GAP_EVENT_NOTIFY_RX:
++  if(e->notify_rx.attr_handle==rx && !strcmp(state,"SENT")){
++   uint8_t code=0;
++   if(OS_MBUF_PKTLEN(e->notify_rx.om))os_mbuf_copydata(e->notify_rx.om,0,1,&code);
++   if(code==1)closed=closing;
++   finish(code==1?"ACCEPTED":code==3?"DEVICE_BUSY":"REJECTED");
++  }
++  break;
++ case BLE_GAP_EVENT_DISCONNECT:
++  conn=BLE_HS_CONN_HANDLE_NONE;
++  if(!strcmp(state,"SENT")||!strcmp(state,"CONNECTING"))finish("DISCONNECTED");
++  break;
++ }
++ return 0;
++}
++static void run(void *arg){
++ for(;;){
++  ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
++  uint8_t own;tx=rx=cccd=0;end_handle=0xffff;conn=BLE_HS_CONN_HANDLE_NONE;
++  state="CONNECTING";
++  uintptr_t g=++generation;
++  if(ble_hs_id_infer_auto(0,&own)||ble_gap_connect(own,&target,7000,NULL,connected,(void *)g))state="CONNECT";
++  else if(!ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(13500))){
++   ++generation;
++   if(conn!=BLE_HS_CONN_HANDLE_NONE)ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
++   else ble_gap_conn_cancel();
++   state="TIMEOUT";
++  }
++  ++generation;
++  printf("@RESULT %s\n",result());
++  vTaskDelay(pdMS_TO_TICKS(400));ulTaskNotifyTake(pdTRUE,0);busy=false;
++ }
++}
++static bool allowed(void);
++bool request_move(bool close_it){
++ if(!allowed())return false;
++ int64_t now=esp_timer_get_time();
++ portENTER_CRITICAL(&lock);
++ bool ok=ready && paired && !busy && !scanning && (!last || now-last>5000000);
++ if(ok){closing=close_it;busy=true;last=now;}
++ portEXIT_CRITICAL(&lock);
++ if(ok)xTaskNotifyGive(worker);
++ return ok;
++}
++#include "hw678_runtime.inc"
+diff --git a/esp32/main/hw678_https.c b/esp32/main/hw678_https.c
+new file mode 100644
+index 00000000..d4b42c76
+--- /dev/null
++++ b/esp32/main/hw678_https.c
+@@ -0,0 +1,80 @@
++#include <stdio.h>
++#include "esp_https_server.h"
++#include "esp_event.h"
++#include "esp_system.h"
++#include "mbedtls/x509_crt.h"
++#include "mbedtls/pk.h"
++#include "psa/crypto.h"
++#include "hw678_control.h"
++
++// Per-boot identity. DER is kept in RAM, never sent to the console or NVS.
++static unsigned char crt[1024],key[256];
++static bool identity(httpd_ssl_config_t *cfg,const char *id){
++ psa_key_attributes_t attr=PSA_KEY_ATTRIBUTES_INIT;
++ mbedtls_svc_key_id_t handle=MBEDTLS_SVC_KEY_ID_INIT;
++ mbedtls_pk_context pk;
++ mbedtls_x509write_cert x;
++ mbedtls_pk_init(&pk);
++ mbedtls_x509write_crt_init(&x);
++ int rc=0;
++ unsigned char sn[16];
++ char dn[48];snprintf(dn,sizeof dn,"CN=%s",id);
++#define TRY(expr) do{rc=(expr);if(rc)goto cleanup;}while(0)
++ TRY(psa_crypto_init());
++ psa_set_key_type(&attr,PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
++ psa_set_key_bits(&attr,256);
++ psa_set_key_algorithm(&attr,PSA_ALG_ECDSA(PSA_ALG_SHA_256));
++ psa_set_key_usage_flags(&attr,PSA_KEY_USAGE_EXPORT|PSA_KEY_USAGE_SIGN_HASH|PSA_KEY_USAGE_SIGN_MESSAGE);
++ TRY(psa_generate_key(&attr,&handle));
++ TRY(mbedtls_pk_copy_from_psa(handle,&pk));
++ TRY(psa_generate_random(sn,sizeof sn));sn[0]=(sn[0]&63)|64;
++ mbedtls_x509write_crt_set_version(&x,MBEDTLS_X509_CRT_VERSION_3);
++ mbedtls_x509write_crt_set_md_alg(&x,MBEDTLS_MD_SHA256);
++ mbedtls_x509write_crt_set_subject_key(&x,&pk);
++ mbedtls_x509write_crt_set_issuer_key(&x,&pk);
++ TRY(mbedtls_x509write_crt_set_serial_raw(&x,sn,sizeof sn));
++ TRY(mbedtls_x509write_crt_set_subject_name(&x,dn));
++ TRY(mbedtls_x509write_crt_set_issuer_name(&x,dn));
++ TRY(mbedtls_x509write_crt_set_validity(&x,"20250101000000","20450101000000"));
++ TRY(mbedtls_x509write_crt_set_basic_constraints(&x,0,-1));
++ TRY(mbedtls_x509write_crt_set_key_usage(&x,MBEDTLS_X509_KU_DIGITAL_SIGNATURE));
++ rc=mbedtls_x509write_crt_der(&x,crt,sizeof crt);
++ if(rc<=0)goto cleanup;
++ cfg->servercert=crt+sizeof crt-rc;cfg->servercert_len=rc;
++ rc=mbedtls_pk_write_key_der(&pk,key,sizeof key);
++ if(rc<=0)goto cleanup;
++ cfg->prvtkey_pem=key+sizeof key-rc;cfg->prvtkey_len=rc;
++ rc=0;
++cleanup:
++ mbedtls_x509write_crt_free(&x);
++ mbedtls_pk_free(&pk);
++ psa_destroy_key(handle);
++ psa_reset_key_attributes(&attr);
++ if(rc)printf("@TLS ID_ERROR %d\n",rc);
++ return !rc&&cfg->prvtkey_len;
++}
++static void events(void *arg,esp_event_base_t base,int32_t event,void *data){
++ if(event==HTTPS_SERVER_EVENT_ON_CONNECTED)printf("@TLS CONNECTED\n");
++ if(event==HTTPS_SERVER_EVENT_ERROR)printf("@TLS ERROR\n");
++}
++static volatile bool started;
++bool tls_ready(void){return started;}
++static void launch(void *arg){
++ httpd_ssl_config_t cfg=HTTPD_SSL_CONFIG_DEFAULT();
++ cfg.httpd.ctrl_port=32769;
++ cfg.httpd.stack_size=12288;
++ cfg.httpd.max_open_sockets=2;
++ cfg.httpd.lru_purge_enable=true;
++ cfg.httpd.uri_match_fn=httpd_uri_match_wildcard;
++ cfg.httpd.recv_wait_timeout=5;
++ cfg.tls_handshake_timeout_ms=6000;
++ httpd_handle_t server=NULL;
++ if(identity(&cfg,arg)&&esp_event_handler_register(ESP_HTTPS_SERVER_EVENT,ESP_EVENT_ANY_ID,events,NULL)==ESP_OK&&httpd_ssl_start(&server,&cfg)==ESP_OK){
++  started=install_routes(server,true);
++ }
++ printf("@TLS %s %lu\n",started?"READY":"FAILED",(unsigned long)esp_get_free_heap_size());
++ vTaskDelete(NULL);
++}
++void tls_start(const char *id){
++ if(xTaskCreate(launch,"tls_init",10240,(void*)id,4,NULL)!=pdPASS)printf("@TLS FAILED\n");
++}
+diff --git a/esp32/main/hw678_runtime.inc b/esp32/main/hw678_runtime.inc
+new file mode 100644
+index 00000000..b8dc7c8b
+--- /dev/null
++++ b/esp32/main/hw678_runtime.inc
+@@ -0,0 +1,68 @@
++#include "hw678.h"
++#include "config_store.h"
++#include "ble_server.h"
++#include "nvs.h"
++#include "esp_system.h"
++#include "hw678_commands.inc"
++
++esp_netif_t *station;
++static bool allowed(void){
++ return !config_setup_held()&&config_setup_complete()&&config_is_provisioned()&&ble_server_is_synced();
++}
++void hw678_poll(void){
++ static bool listening;
++ if(listening||!allowed())return;
++ if(!ready){
++  nvs_handle_t h;
++  if(nvs_open("homehub",NVS_READONLY,&h)!=ESP_OK)return;
++  ble_addr_t addr={0};
++  size_t size=sizeof addr;
++  esp_err_t rc=nvs_get_blob(h,"curtain_ble",&addr,&size);
++  nvs_close(h);
++  if(rc==ESP_OK&&size==sizeof addr&&addr.type<=1)set_target(addr);
++  if(xTaskCreate(run,"curtain",5632,NULL,5,&worker)!=pdPASS)return;
++  ready=true;
++ }
++ if(!listening&&paired){
++  station=esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
++  esp_netif_ip_info_t ip;
++  if(station&&esp_netif_get_ip_info(station,&ip)==ESP_OK&&ip.ip.addr){
++   listening=true;
++   network_start();
++  }
++ }
++}
++// Only the wired console can bind. Match both candidate index and suffix.
++bool hw678_console(const char *s){
++ if(strncmp(s,"curtain.",8))return false;
++ if(!strcmp(s,"curtain.status")){
++  printf("@CURTAIN %s %s %s\n",ready?(paired?"BOUND":"UNBOUND"):"WAIT",result(),tls_ready()?"HTTPS":"WAIT");
++  return true;
++ }
++ if(!ready||!allowed()||busy||scanning){printf("@BUSY\n");return true;}
++ if(!strcmp(s,"curtain.scan")&&!paired){scan();return true;}
++ bool clear=!strcmp(s,"curtain.forget")&&paired;
++ ble_addr_t found_addr={0};
++ if(!clear){
++  bool match=false;
++  for(int i=0;!paired&&i<count;i++){
++   ble_addr_t a=candidates[i];
++   char expected[48];
++   snprintf(expected,sizeof expected,"curtain.bind %d %02X%02X%02X",i,a.val[2],a.val[1],a.val[0]);
++   if(!strcmp(expected,s)){found_addr=a;match=true;break;}
++  }
++  if(!match){printf("@INVALID\n");return true;}
++ }
++ nvs_handle_t h;
++ if(nvs_open("homehub",NVS_READWRITE,&h)!=ESP_OK){printf("@INVALID\n");return true;}
++ esp_err_t rc=clear?nvs_erase_key(h,"curtain_ble"):nvs_set_blob(h,"curtain_ble",&found_addr,sizeof found_addr);
++ if(rc==ESP_OK)rc=nvs_commit(h);
++ nvs_close(h);
++ if(rc!=ESP_OK){printf("@INVALID\n");return true;}
++ if(clear){
++  ready=false;
++  printf("@FORGOTTEN\n");
++  vTaskDelay(pdMS_TO_TICKS(200));esp_restart();
++ }else{set_target(found_addr);printf("@BOUND\n");}
++ return true;
++}
+diff --git a/esp32/tests/hw678_commands_test.c b/esp32/tests/hw678_commands_test.c
+new file mode 100644
+index 00000000..a8195c6f
+--- /dev/null
++++ b/esp32/tests/hw678_commands_test.c
+@@ -0,0 +1,30 @@
++#include <assert.h>
++#include <stdbool.h>
++#include <string.h>
++#include "cJSON.h"
++static bool bound=true,busy=false,closing=false;
++static unsigned calls;
++static bool configured(void){return bound;}
++static bool request_move(bool close_it){if(busy)return false;calls++;closing=close_it;return true;}
++static const char *result(void){return "ACCEPTED";}
++#include "hw678_commands.inc"
++static void check(const char *cmd,const char *json,bool ok){
++ cJSON *params=json?cJSON_Parse(json):NULL;
++ cJSON *reply=hw678_command(cmd,params);
++ assert(reply&&cJSON_IsBool(cJSON_GetObjectItem(reply,"ok")));
++ assert(!!cJSON_IsTrue(cJSON_GetObjectItem(reply,"ok"))==ok);
++ assert(cJSON_IsObject(cJSON_GetObjectItem(reply,ok?"payload":"error")));
++ cJSON_Delete(params);cJSON_Delete(reply);
++}
++int main(void){
++ assert(!hw678_command("curtain.toggle",NULL));
++ check("curtain.status",NULL,true);
++ check("curtain.open","{\"address\":1}",false);
++ check("curtain.close","[]",false);
++ bound=false;check("curtain.open",NULL,false);
++ bound=true;busy=true;check("curtain.close","{}",false);
++ assert(!calls);
++ busy=false;check("curtain.close","{}",true);assert(calls==1&&closing);
++ check("curtain.open",NULL,true);assert(calls==2&&!closing);
++ check("curtain.status","{}",true);assert(calls==2);
++}
