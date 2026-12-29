@@ -164,10 +164,45 @@ index d4167745..ff0c874d 100644
      r->len = 0;
      r->overflow = false;
 diff --git a/esp32/main/wifi_mgr.c b/esp32/main/wifi_mgr.c
-index 0094352e..8c25bd9e 100644
+index 0094352e..5b320492 100644
 --- a/esp32/main/wifi_mgr.c
 +++ b/esp32/main/wifi_mgr.c
-@@ -705,11 +705,21 @@ void wifi_mgr_init(void) {
+@@ -516,7 +516,11 @@ static bool drop_rssi_floor(uint8_t reason) {
+ // (a mesh node unplugged, a new router), look for the network on every
+ // channel instead of retrying the vanished BSSID forever.
+ static bool unpin_bssid(uint8_t reason) {
+-    if (reason != WIFI_REASON_NO_AP_FOUND
++    if (
++#if CONFIG_HW678_CURTAIN
++        reason != WIFI_REASON_AUTH_EXPIRE &&
++#endif
++        reason != WIFI_REASON_NO_AP_FOUND
+         && reason != WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY
+         && reason != WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD
+         && reason != WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD) {
+@@ -536,7 +540,7 @@ static bool unpin_bssid(uint8_t reason) {
+     bool set = esp_wifi_set_config(WIFI_IF_STA, &wc) == ESP_OK;
+     sta_cfg_unlock();
+     if (!set) return false;
+-    ESP_LOGI(TAG, "pinned AP not found; scanning every channel for the network");
++    ESP_LOGI(TAG, "AP pin cleared; scanning every channel for the network");
+     return true;
+ }
+ 
+@@ -634,6 +638,12 @@ static void event_handler(void *arg, esp_event_base_t base,
+                 atomic_store(&s_sta_idle, false);
+                 esp_wifi_connect();
+             } else if (s_retry < MAX_INITIAL_RETRY) {
++#if CONFIG_HW678_CURTAIN
++                if (event && event->reason == WIFI_REASON_AUTH_EXPIRE) {
++                    bool released = unpin_bssid(event->reason);
++                    ESP_LOGI(TAG, "@JOIN retry=%d unpinned=%d", s_retry+1, (int)released);
++                }
++#endif
+                 s_retry++;
+                 ESP_LOGI(TAG, "retry connect (%d/%d)", s_retry, MAX_INITIAL_RETRY);
+                 atomic_store(&s_sta_idle, false);
+@@ -705,11 +715,21 @@ void wifi_mgr_init(void) {
  
      ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
      ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
@@ -189,6 +224,17 @@ index 0094352e..8c25bd9e 100644
      ESP_ERROR_CHECK(esp_wifi_start());
  #if SOC_WIFI_SUPPORT_5G
      ESP_ERROR_CHECK(esp_wifi_set_band_mode(WIFI_BAND_MODE_AUTO));
+@@ -852,6 +872,10 @@ bool wifi_mgr_connect(const char *ssid, const char *password, wifi_known_auth_t
+                  wc.sta.channel);
+     }
+ 
++#if CONFIG_HW678_CURTAIN
++    ESP_LOGI(TAG, "@JOIN pinned=%d channel=%u auth_floor=%d", (int)have_bssid,
++             (unsigned)wc.sta.channel, (int)wc.sta.threshold.authmode);
++#endif
+     if (have_bssid || have_channel_hint) {
+         wc.sta.scan_method = WIFI_FAST_SCAN;
+     } else {
 diff --git a/esp32/tools/board.sh b/esp32/tools/board.sh
 index 8a6bfd6b..602ada07 100755
 --- a/esp32/tools/board.sh
@@ -207,12 +253,12 @@ index 8a6bfd6b..602ada07 100755
      TARGET=esp32s3
      DEFAULTS="$DEFAULTS;devices/sdkconfig.$BOARD"
 diff --git a/esp32/version.txt b/esp32/version.txt
-index 3eefcb9d..88c5fb89 100644
+index 3eefcb9d..347f5833 100644
 --- a/esp32/version.txt
 +++ b/esp32/version.txt
 @@ -1 +1 @@
 -1.0.0
-+1.4.0
++1.4.1
 diff --git a/esp32/devices/sdkconfig.hw678-n16r8 b/esp32/devices/sdkconfig.hw678-n16r8
 new file mode 100644
 index 00000000..dea6cdaa

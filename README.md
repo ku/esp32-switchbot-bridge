@@ -1,4 +1,4 @@
-# HW678 Curtain 3 · v1.4.0
+# HW678 Curtain 3 · v1.4.1
 
 [操作方法とビルド](integration/README.md) · [Web画面のプレビュー](integration/preview.html) · [基板用ソース](integration/esp32/main/) · [署名済みファーム](integration/firmware/)
 
@@ -6,7 +6,7 @@ ESP32-S3 N16R8 で SwitchBot カーテン3を操作します。Alexa、Muse、LA
 
 - 最新版は `integration/` です。SDK 本体への変更も含む [統合差分](integration/hw678-muse.patch) を指定の SDK に適用してください。`integration/esp32/` は追加ファイルの閲覧・編集用です。編集したときは SDK 側に変更を反映して差分を再生成してください。
 - `python3 integration/tests/check_overlay.py /path/to/muse-gadget-sdk` で差分と追加ソース、画面の一致を検証できます。
-- `integration/tools/usb-1.3.1-to-1.4.0/` は今回の Mac 用移行スクリプトです。USB の固定識別子は環境変数 `HW678_PORT` に変更しました。対象の確認後に限り `host.py 921600 install` で旧版から更新します。ほかの版への書き込みには使えません。実機ポートや秘密鍵は保存していません。
+- `integration/tools/usb-1.3.1-to-1.4.1/` は今回の Mac 用移行スクリプトです。USB の固定識別子は環境変数 `HW678_PORT` に変更しました。対象の確認後に限り `host.py 921600 install` で旧版から更新します。ほかの版への書き込みには使えません。実機ポートや秘密鍵は保存していません。
 - `archive/` に v1.0.0、v1.1.0 と初期の Web Flasher を保存しました。旧 Web Flasher はバックアップ時のタイムアウトがあったため、現行版の更新には使用しないでください。
 
 ---
