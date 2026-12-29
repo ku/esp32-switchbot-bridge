@@ -40,7 +40,7 @@ index d3da9ca7..1fd483ba 100644
 +    depends on HOMEHUB_BLE_PERSISTENT && BT_NIMBLE_ROLE_CENTRAL
 +    default n
 diff --git a/esp32/main/app.c b/esp32/main/app.c
-index 5f025862..be806707 100644
+index 5f025862..9932ad24 100644
 --- a/esp32/main/app.c
 +++ b/esp32/main/app.c
 @@ -65,6 +65,9 @@
@@ -53,7 +53,68 @@ index 5f025862..be806707 100644
  #include "wifi_known.h"
  #include "network_proxy_tls.h"
  #include "customer_product_info.h"
-@@ -5184,6 +5187,12 @@ static cJSON *on_ws_command(
+@@ -821,6 +824,12 @@ static app_wifi_join_t join_saved_networks(int timeout_ms, join_mode_t mode,
+         goto done;
+     }
+ 
++    int preferred = -1;
++#if CONFIG_HW678_CURTAIN
++    char preferred_name[WIFI_KNOWN_SSID_MAX+1];
++    if (config_get_str("curtain_pref", preferred_name, sizeof preferred_name))
++        preferred = find_saved_network(list, preferred_name);
++#endif
+     // Rejoining the network it was on (after a drop): straight to the
+     // access point cached at that join (wifi_mgr_has_cached_ap), without
+     // probing its channel first, if it was last heard (at the join, or as the
+@@ -829,7 +838,7 @@ static app_wifi_join_t join_saved_networks(int timeout_ms, join_mode_t mode,
+     // (wifi_mgr_connect), and the probe and the scan below follow. The cap
+     // leaves time for a slow DHCP: a shorter one re-triggered the connect
+     // while DHCP was still running.
+-    if (mode == JOIN_ANY && saved_network_joinable(&list->nets[0])
++    if (preferred <= 0 && mode == JOIN_ANY && saved_network_joinable(&list->nets[0])
+         && wifi_mgr_has_cached_ap(list->nets[0].ssid, list->nets[0].auth, WIFI_QUICK_MIN_RSSI)) {
+         if (join_cancelled(&cancelled)) goto done;
+         restore_wifi_channel_hint(list->nets[0].ssid);
+@@ -843,7 +852,7 @@ static app_wifi_join_t join_saved_networks(int timeout_ms, join_mode_t mode,
+ 
+     if (join_cancelled(&cancelled)) goto done;
+     channel = saved_wifi_channel(list->nets[0].ssid);
+-    if (channel && mode == JOIN_ANY && saved_network_joinable(&list->nets[0])) {
++    if (preferred <= 0 && channel && mode == JOIN_ANY && saved_network_joinable(&list->nets[0])) {
+         // A probe on one channel takes a moment; a full scan takes seconds.
+         // It names the network only if it must; one that may be hidden is
+         // looked for without first, and seen so, it isn't.
+@@ -875,14 +884,16 @@ static app_wifi_join_t join_saved_networks(int timeout_ms, join_mode_t mode,
+     for (;;) {
+         while (tries < WIFI_JOIN_TRIES) {
+             if (join_cancelled(&cancelled)) goto done;
+-            // The strongest saved network in the scan not yet tried.
++            // USB preference first when visible, then strongest saved network.
+             int best = -1;
+             int left = 0;
+             for (int i = 0; i < n; i++) {
+                 int k = find_saved_network(list, seen[i].ssid);
+                 if (k < 0 || tried[k]) continue;
+                 left++;
+-                if (best < 0 || seen[i].rssi > seen[best].rssi) best = i;
++                if (best < 0 || k == preferred ||
++                    (seen[i].rssi > seen[best].rssi &&
++                     (preferred < 0 || strcmp(seen[best].ssid, list->nets[preferred].ssid)))) best = i;
+             }
+             int ms = join_ms_left(deadline);
+             if (best < 0 || ms < 2000) break;
+@@ -1003,6 +1014,10 @@ static bool remember_joined_wifi(const char *ssid, const char *password, wifi_kn
+     return true;
+ }
+ 
++#if CONFIG_HW678_CURTAIN
++#include "hw678_wifi.inc"
++#endif
++
+ static void trial_clock_take(void);
+ static void trial_clock_give(void);
+ static void wifi_trial_clock_take_over(int prior_joins);
+@@ -5184,6 +5199,12 @@ static cJSON *on_ws_command(
          return command_error("safe_mode", "SAFE mode: the Link's commands are off until it restarts normally");
      }
  #endif
@@ -66,7 +127,7 @@ index 5f025862..be806707 100644
  #if CONFIG_HOMEHUB_BLE_COMMANDS
      if (ble_commands_handles(command)) {
          return ble_commands_handle(command, params, request_id, session_generation);
-@@ -5994,7 +6003,11 @@ static bool on_button_confirm(uint32_t up_seq) {
+@@ -5994,7 +6015,11 @@ static bool on_button_confirm(uint32_t up_seq) {
  #endif
  
  static void on_button_double_press(void) {
@@ -78,7 +139,7 @@ index 5f025862..be806707 100644
  }
  
  static void on_button_long_press(void) {
-@@ -7959,6 +7972,9 @@ void app_run(void) {
+@@ -7959,6 +7984,9 @@ void app_run(void) {
          owner_wipe_retire();   // a cleanup whose passcode save was still pending
  #endif
          run_deferred_resets();
@@ -89,7 +150,7 @@ index 5f025862..be806707 100644
          gadget_clear_poll();
  #endif
 diff --git a/esp32/main/config_store.c b/esp32/main/config_store.c
-index a2b032c1..4052a688 100644
+index a2b032c1..ac5b47ad 100644
 --- a/esp32/main/config_store.c
 +++ b/esp32/main/config_store.c
 @@ -580,6 +580,9 @@ bool config_clear_pairing(void) {
@@ -97,7 +158,7 @@ index a2b032c1..4052a688 100644
      static const char *const first[] = {"api_url", "api_url_v2", "noise_host", "rp_open"};
      static const char *const keys[] = {
 +#if CONFIG_HW678_CURTAIN
-+        "curtain_ble", "curtain_time",
++        "curtain_ble", "curtain_time", "curtain_pref",
 +#endif
          "rp_at", "rp_rt", "rp_auth", "rp_k", "rp_wifi", "rp_user",
          "rp_api", "rp_api2", "rp_noise", "rp_hint", "rp_vm", "rp_svm", "rp_node", "rp_pairid", "rp_exp",
@@ -253,12 +314,12 @@ index 8a6bfd6b..602ada07 100755
      TARGET=esp32s3
      DEFAULTS="$DEFAULTS;devices/sdkconfig.$BOARD"
 diff --git a/esp32/version.txt b/esp32/version.txt
-index 3eefcb9d..347f5833 100644
+index 3eefcb9d..9df886c4 100644
 --- a/esp32/version.txt
 +++ b/esp32/version.txt
 @@ -1 +1 @@
 -1.0.0
-+1.4.1
++1.4.2
 diff --git a/esp32/devices/sdkconfig.hw678-n16r8 b/esp32/devices/sdkconfig.hw678-n16r8
 new file mode 100644
 index 00000000..dea6cdaa
@@ -313,10 +374,10 @@ index 00000000..dea6cdaa
 +CONFIG_SECURE_BOOT_SIGNING_KEY="/sign/hw678.pem"
 diff --git a/esp32/main/hw678.h b/esp32/main/hw678.h
 new file mode 100644
-index 00000000..fabae185
+index 00000000..ee026bfe
 --- /dev/null
 +++ b/esp32/main/hw678.h
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,8 @@
 +#pragma once
 +#include <stdbool.h>
 +#include "cJSON.h"
@@ -324,6 +385,7 @@ index 00000000..fabae185
 +bool hw678_console(const char *line);
 +cJSON *hw678_command(const char *name, cJSON *params);
 +void hw678_arm(void);
++void hw678_wifi_add(const char *payload);
 diff --git a/esp32/main/hw678_bridge.c b/esp32/main/hw678_bridge.c
 new file mode 100644
 index 00000000..88b1132e
@@ -819,10 +881,10 @@ index 00000000..d4b42c76
 +}
 diff --git a/esp32/main/hw678_runtime.inc b/esp32/main/hw678_runtime.inc
 new file mode 100644
-index 00000000..94e5010b
+index 00000000..0df31fba
 --- /dev/null
 +++ b/esp32/main/hw678_runtime.inc
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,80 @@
 +#include "hw678.h"
 +#include "config_store.h"
 +#include "ble_server.h"
@@ -861,6 +923,7 @@ index 00000000..94e5010b
 +// Only the wired console can bind. Match both candidate index and suffix.
 +bool hw678_console(const char *s){
 + if(strncmp(s,"curtain.",8))return false;
++ if(!strncmp(s,"curtain.wifi ",13)){hw678_wifi_add(s+13);return true;}
 + if(!strcmp(s,"curtain.url")){
 +  esp_netif_ip_info_t ip;
 +  if(station&&esp_netif_get_ip_info(station,&ip)==ESP_OK&&ip.ip.addr)printf("@URL http://" IPSTR "/\n",IP2STR(&ip.ip));
@@ -1291,6 +1354,102 @@ index 00000000..05957207
 +  nvs_close(h);
 + }
 + xTaskCreate(mdns_task,"curtain_dns",4096,NULL,3,NULL);
++}
+diff --git a/esp32/main/hw678_wifi.inc b/esp32/main/hw678_wifi.inc
+new file mode 100644
+index 00000000..55e3dbce
+--- /dev/null
++++ b/esp32/main/hw678_wifi.inc
+@@ -0,0 +1,90 @@
++// Wired console only. Keep the existing setup and try a protected network before saving.
++typedef struct {char ssid[33], pass[64];} usb_network_t;
++static atomic_bool usb_joining;
++static void usb_wipe(void *ptr,size_t len){
++    volatile unsigned char *p=ptr;
++    while(len--)*p++=0;
++}
++static bool usb_decode(const char *src,size_t n,char *out,size_t cap){
++    const char digits[]="0123456789abcdef";
++    if(!n||n%2||n/2>=cap)return false;
++    for(size_t i=0;i<n;i+=2){
++        const char *hi=strchr(digits,src[i]), *lo=strchr(digits,src[i+1]);
++        if(!hi||!lo)return false;
++        unsigned v=(hi-digits)*16+(lo-digits);
++        if(v<32||v==127)return false;
++        out[i/2]=(char)v;
++    }
++    out[n/2]=0;
++    return true;
++}
++static const char *usb_try_network(const usb_network_t *net){
++    if(!config_setup_complete()||config_setup_held()||!config_is_provisioned())return "SETUP";
++    char current[33];
++    if(wifi_mgr_connected_ssid(current,sizeof current)&&!strcmp(current,net->ssid))return config_set_str("curtain_pref",net->ssid)?"ONLINE":"STORAGE";
++    wifi_known_list_t *list=wifi_known_snapshot();
++    if(!list)return "STORAGE";
++    bool found=false;
++    wifi_known_auth_t kind=WIFI_KNOWN_AUTH_PSK;
++    for(int i=0;i<list->count;i++){
++        if(!strcmp(list->nets[i].ssid,net->ssid)){
++            found=true;
++            if(list->nets[i].auth==WIFI_KNOWN_AUTH_SAE)kind=WIFI_KNOWN_AUTH_SAE;
++        }
++    }
++    bool full=!found && list->count>=WIFI_KNOWN_MAX;
++    wifi_known_drop(list);
++    if(full)return "FULL";
++    wifi_mgr_disconnect();
++    atomic_store(&s_link_wifi_left,true);
++    if(!wifi_mgr_connect(net->ssid,net->pass,kind,35000)){
++        const char *why=wifi_mgr_last_join_failure();
++        const char *result=!strcmp(why,"wrong_password")?"PASSWORD":
++            !strcmp(why,"not_found")?"MISSING":!strcmp(why,"no_ip")?"DHCP":
++            !strcmp(why,"unsupported_security")?"SECURITY":"FAILED";
++        wifi_mgr_disconnect();
++        return result;
++    }
++    char active[33];
++    if(!wifi_mgr_connected_ssid(active,sizeof active)||strcmp(active,net->ssid)){
++        wifi_mgr_disconnect();
++        return "FAILED";
++    }
++    if(!remember_joined_wifi(net->ssid,net->pass,joined_kind(net->ssid,kind))){
++        wifi_mgr_disconnect();
++        return "STORAGE";
++    }
++    (void)wifi_known_trial_end();
++    persist_connected_wifi_channel();
++    return config_set_str("curtain_pref",net->ssid)?"SAVED":"PREF";
++}
++static void usb_join_task(void *arg){
++    const char *answer="BUSY";
++    if(provision_gate_take()){
++        answer=usb_try_network(arg);
++        operation_gate_give();
++    }
++    usb_wipe(arg,sizeof(usb_network_t));
++    free(arg);
++    atomic_store(&usb_joining,false);
++    printf("@WIFI %s\n",answer);
++    fflush(stdout);
++    vTaskDelete(NULL);
++}
++void hw678_wifi_add(const char *payload){
++    const char *sep=strchr(payload,':');
++    usb_network_t *net=calloc(1,sizeof(*net));
++    if(!net){printf("@WIFI BUSY\n");return;}
++    const char *error="INVALID";
++    if(sep && usb_decode(payload,sep-payload,net->ssid,sizeof net->ssid)
++       && usb_decode(sep+1,strlen(sep+1),net->pass,sizeof net->pass)
++       && strlen(net->pass)>=8){
++        error="BUSY";
++        if(!atomic_exchange(&usb_joining,true)){
++            if(xTaskCreate(usb_join_task,"usb_wifi",12288,net,4,NULL)==pdPASS)return;
++            atomic_store(&usb_joining,false);
++        }
++    }
++    usb_wipe(net,sizeof(*net));free(net);
++    printf("@WIFI %s\n",error);
 +}
 diff --git a/esp32/tests/hw678_commands_test.c b/esp32/tests/hw678_commands_test.c
 new file mode 100644

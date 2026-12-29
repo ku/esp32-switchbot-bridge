@@ -1,4 +1,4 @@
-# Curtain 3 · HW678 Web 1.4.0
+# Curtain 3 · HW678 Web 1.4.2
 
 日本国内用 ESP32-S3 N16R8 向け。既存の Alexa / Hue、Muse の開閉、Wi-Fi JP 設定を維持する構成です。Muse の家庭内 LAN トンネル、クラウド OTA は無効です。preview.html はファイルとして開くと模擬動作し、基板には送信しません。
 
@@ -8,7 +8,7 @@
 
 ## 使い方
 
-登録済みの Wi-Fi に戻り、同じ LAN のスマホで [操作画面](http://curtain.local/) を開きます。基板がペアリング済みでカーテンが登録され、Wi-Fi の IP を取得するとサーバーが起動します。名前解決は簡易 IPv4 mDNS です。名前が重複する場合や開けない場合はルーターの端末一覧か、serve.py で起動した [Mac の Chrome 設定画面](http://127.0.0.1:8769/) で「基板に接続」→「操作画面のURLを確認」を使い、IP アドレスで開きます。再登録やトークン再送は通常不要です。
+登録済みの Wi-Fi に戻り、同じ LAN のスマホで [操作画面](http://curtain.local/) を開きます。基板がペアリング済みでカーテンが登録され、Wi-Fi の IP を取得するとサーバーが起動します。名前解決は簡易 IPv4 mDNS です。名前が重複する場合や開けない場合はルーターの端末一覧か、serve.py で起動した [Mac の Chrome 設定画面](http://127.0.0.1:8771/) で「基板に接続」→「操作画面のURLを確認」を使い、IP アドレスで開きます。再登録やトークン再送は通常不要です。
 
 - 「状態を取得」で電池、開度、動作中かを読みます。画面は WebSocket で約 2.5 秒ごとに基板の値を照会し、使えない場合は HTTP に切り替えます。カーテン本体の測定は手動です。BLE の受理は動作完了を意味しません。Alexa / Hue は最終指示からの経過時間です。
 - 通常の操作は約5秒間隔です。停止は間隔制限を受けず、通信中ならその終了後に送ります。即時停止は保証できません。
@@ -38,6 +38,6 @@
 
 ## 再ビルドと検証
 
-Muse Gadget SDK e09d853cb949c707c443a98f8463cd83226885dc に hw678-muse.patch を適用し、依存関係を準備した公式 espressif/idf:v6.0.3 Docker で鍵のディレクトリを /sign に読み取り専用マウントし、MUSE_SDK_TOKEN_FRAGMENT を空にして esp32 で tools/board.sh hw678-n16r8 build を実行します。SDK との差分を含むためビルド表記は 1.4.0+ge09d853c.dirty です。
+Muse Gadget SDK e09d853cb949c707c443a98f8463cd83226885dc に hw678-muse.patch を適用し、依存関係を準備した公式 espressif/idf:v6.0.3 Docker で鍵のディレクトリを /sign に読み取り専用マウントし、MUSE_SDK_TOKEN_FRAGMENT を空にして esp32 で tools/board.sh hw678-n16r8 build を実行します。SDK との差分を含むためビルド表記は 1.4.2+ge09d853c.dirty です。
 
 署名、チェックサム、イメージハッシュ、パーティション表、差分適用、Web・USB の模擬テスト、C の予約・入力処理・Muse テストを確認済み。実機の BLE、時刻同期、Alexa、Muse、mDNS、OTA と復帰動作は未検証です。

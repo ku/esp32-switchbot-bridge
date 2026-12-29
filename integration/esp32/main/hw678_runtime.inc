@@ -36,6 +36,7 @@ void hw678_poll(void){
 // Only the wired console can bind. Match both candidate index and suffix.
 bool hw678_console(const char *s){
  if(strncmp(s,"curtain.",8))return false;
+ if(!strncmp(s,"curtain.wifi ",13)){hw678_wifi_add(s+13);return true;}
  if(!strcmp(s,"curtain.url")){
   esp_netif_ip_info_t ip;
   if(station&&esp_netif_get_ip_info(station,&ip)==ESP_OK&&ip.ip.addr)printf("@URL http://" IPSTR "/\n",IP2STR(&ip.ip));
