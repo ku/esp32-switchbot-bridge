@@ -2,21 +2,21 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const nodes={},get=id=>nodes[id]??={value:'',hidden:true};
 const calls=[];let retry;
 const port={open(){},setSignals(){},readable:{getReader:()=>({read:()=>new Promise(()=>{})})},writable:{getWriter:()=>({write:b=>calls.push(new TextDecoder().decode(b)),releaseLock(){}})}};
-const env={document:{getElementById:get},navigator:{serial:{requestPort:async()=>port}},location:{hash:'#'},TextEncoder,TextDecoder,clearTimeout,clearInterval,setTimeout:()=>0,setInterval:fn=>{retry=fn;return 0},confirm:()=>true};
+const env={document:{getElementById:get},navigator:{serial:{requestPort:async()=>port}},location:{hash:'#Test'},TextEncoder,TextDecoder,clearTimeout,clearInterval,setTimeout:()=>0,setInterval:fn=>{retry=fn;return 0},confirm:()=>true};
 vm.runInNewContext(fs.readFileSync(__dirname+'/../setup/wifi.js','utf8'),env);
 (async()=>{
  await get('connect').onclick();
  await retry();
  assert.deepEqual(calls,['\n>version\n','\n>version\n']);
  env.line('@version 1.4.1+old');assert(get('join').disabled);
- env.line('@version 1.4.2+test');assert(!get('join').disabled);
- assert.equal(get('ssid').value,''); get('ssid').value='TEST';
+ env.line('@version 1.4.3+test');assert(!get('join').disabled);
+ assert.equal(get('ssid').value,'Test');
  get('pass').value='short';await get('join').onclick();assert.equal(calls.length,3);
  get('pass').value='0123:456';await get('join').onclick();
- assert.equal(calls[3],'\n>curtain.wifi 54455354:303132333a343536\n');
+ assert.equal(calls[3],'\n>curtain.wifi 54657374:303132333a343536\n');
  assert.equal(get('pass').value,'');assert(get('join').disabled);
  env.line('@WIFI FAILED');assert(!get('join').disabled);
  get('pass').value='12345678';await get('join').onclick();env.line('@WIFI SAVED');
- env.line('@URL http://192.0.2.1/');assert(!get('url').hidden);
+ env.line('@URL http://192.168.1.9/');assert(!get('url').hidden);
  assert.match(get('result').textContent,/保存しました/);console.log('USB Wi-Fi mock passed');
 })();

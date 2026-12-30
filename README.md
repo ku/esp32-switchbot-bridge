@@ -1,14 +1,25 @@
-# HW678 Curtain 3 · v1.4.2
+# HW678 Curtain 3 · v1.4.3
 
-[基板仕様・写真・ケース採寸](docs/hardware/README.md) · [USB Wi-Fi 設定](integration/README.md) · [Web 操作・API](integration/WEB.md) · [Web画面のプレビュー](integration/preview.html) · [基板用ソース](integration/esp32/main/) · [署名済みファーム](integration/firmware/)
+[省電力プロファイルと測定手順](integration/POWER.md) · 実機未検証の開発版です。
+
+[ビルド手順](BUILD.md) · [ハードウェア資料](docs/hardware/README.md) · [操作方法](integration/README.md) · [Web画面のプレビュー](integration/preview.html) · [基板用ソース](integration/esp32/main/)
 
 ESP32-S3 N16R8 で SwitchBot カーテン3を操作します。Alexa、Muse、LAN 内の Web 画面に対応します。LAN 操作と予約は認証なしのため、信頼できるネットワーク内で使用してください。
 
-- 実機で起動確認した v1.4.2 を main に収録。省電力試験版 v1.4.3 は別ブランチ `feature/power-saving` に収録しています。
-- main の統合版は `integration/` です。SDK 本体への変更も含む [統合差分](integration/hw678-muse.patch) を指定の SDK に適用してください。`integration/esp32/` は追加ファイルの閲覧・編集用です。編集したときは SDK 側に変更を反映して差分を再生成してください。
-- `python3 integration/tests/check_overlay.py /path/to/muse-gadget-sdk` で差分と追加ソース、画面の一致を検証できます。
-- [USB 更新スクリプト](integration/tools/) は Mac 用です。更新前後の版をディレクトリ名で確認してください。実機ポートと秘密鍵は含みません。
-- `archive/` に v1.0.0、v1.1.0 と初期の Web Flasher を保存しました。旧 Web Flasher はバックアップ時のタイムアウトがあったため、現行版の更新には使用しないでください。
+現在の `main` は省電力対応の v1.4.3 です。実機で起動を確認した v1.4.2 はタグ `v1.4.2` とブランチ `maintenance/1.4.2` から参照できます。
+
+## ビルド
+
+```sh
+make build
+make test
+make test-idf
+```
+
+Docker 上の公式 ESP-IDF v6.0.3 と既存の署名鍵を使用します。生成先は `dist/firmware/muse-gadget.bin` です。自動で実機に書き込む処理はありません。
+
+- [変更した SDK ファイルの差分](integration/hw678-muse.patch) と [HW678 の追加ソース](integration/esp32/) を組み合わせてビルドします。
+- `archive/` には初期版と旧 Web Flasher のソースを保存しています。旧配布バイナリを含む完全な履歴はタグを参照してください。
 
 ---
 
@@ -27,7 +38,7 @@ ESP32-S3 HW678 N16R8 と片開きの SwitchBot カーテン3 用。Hue 互換の
 ## 注意点
 - 同じ LAN から認証なしで開閉操作が可能です。信頼できるネットワークだけで使用し、外部にポートを公開しないでください。照明の一括オン・オフでも動き得るので照明グループへの登録は避けてください。
 - 見つからない場合はゲストネットワークや端末間通信の遮断を確認します。設定画面の LAN 検索表示は Echo 以外からも届きます。問い合わせがあっても Alexa 登録成功の証明にはなりません。
-- 設定ページは書き込み済み基板の初期設定専用です。再書き込みは不要です。firmware に書き込み済みバイナリ、オフセット、SHA-256、source に ESP-IDF v6.0.3 用ソースを収録。元のフラッシュのバックアップは含みません。
+- 設定ページは書き込み済み基板の初期設定専用です。再書き込みは不要です。旧版は `make legacy` で `source/` からビルドできます。元のフラッシュのバックアップは含みません。
 
 ## v1.2 の診断
 HTTP 80 と HTTPS 443 で同じ機器情報と操作機能を提供します。HTTPS は接続互換性を確認するための自己署名証明書を使用します。証明書と秘密鍵は起動ごとに基板内で生成し、RAM にのみ保持します。認証機能はありません。ブラウザの証明書警告を解除する必要はありません。

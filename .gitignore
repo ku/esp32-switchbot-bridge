@@ -23,3 +23,14 @@ gadget-private-*
 **/sdkconfig.old
 **/secrets.*
 **/credentials.*
+
+# Generated SDK workspace and flash images
+/.build/
+/dist/
+*.bin
+*.elf
+*.map
+/firmware/
+/integration/firmware/
+/archive/web-flasher/WebFlasher/firmware/
+/archive/web-flasher/SHA256.txt

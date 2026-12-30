@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), say=(id,v)=>$(id).textContent=v;
 let port, reader, timer, check, probe, received=0, ready=false, busy=false;
-$('ssid').value='';
+$('ssid').value=/^#[a-zA-Z0-9_.-]{1,32}$/.test(location.hash)?location.hash.slice(1):'';
 function controls(){
  $('connect').disabled=!!port||!navigator.serial;
  $('end').disabled=!reader||busy;
@@ -25,8 +25,8 @@ function line(s){
  s=s.replace(/\x1b\[[0-9;]*m/g,'').trim();
  if(!ready&&s.startsWith('@version ')){
   clearInterval(probe);
-  ready=/^@version 1\.4\.2(?:\+|$)/.test(s);clearTimeout(timer);
-  say('status',ready?'USB接続済み · v1.4.2':'この設定にはv1.4.2が必要です。');controls();
+  ready=/^@version 1\.4\.3(?:\+|$)/.test(s);clearTimeout(timer);
+  say('status',ready?'USB接続済み · v1.4.3':'この設定にはv1.4.3が必要です。');controls();
   if(ready&&!port.writable.locked)send('curtain.url').catch(disconnect);
  }
  if(/^@URL http:\/\/(?:\d{1,3}\.){3}\d{1,3}\/$/.test(s)){

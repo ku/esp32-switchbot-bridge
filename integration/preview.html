@@ -34,6 +34,15 @@ dl{margin:8px 0 0}dt,dd{padding:6px 0}dt{float:left;color:#5d7068}dd{text-align:
 <label><input id="eo" type="checkbox"><span>開ける</span><input id="o" type="time" value="07:00"></label>
 <label><input id="ec" type="checkbox"><span>閉める</span><input id="c" type="time" value="18:00"></label>
 <div class="row"><span id="saved" class="hint" role="status">日本時間で実行</span><button class="light" id="save">保存</button></div></section>
+<section><div class="row"><h2>基板のステータスLED</h2><b id="brightness">25%</b></div>
+<input id="lum" type="range" min="0" max="100" value="25" aria-label="見た目の明るさ">
+<div class="row hint"><span>消灯</span><span>以前の明るさ 100%</span></div>
+<label><input type="checkbox" id="dark"><span>常時消灯</span></label>
+<label><input type="checkbox" id="night"><span>夜間に消灯（日本時間）</span></label>
+<div id="hours" hidden><label>消灯<input id="from" type="time" value="22:00"></label>
+<label>再点灯<input id="until" type="time" value="07:00"></label></div>
+<p class="hint">表示は見た目の目安です。消灯中も、本体ボタンでの確認を求めるときだけ弱く光ります。</p>
+<div class="row"><span id="lightNote" role="status" class="hint"></span><button class="light" id="lightSave" disabled>LED設定を保存</button></div></section>
 <section><h2>デバイス情報</h2><dl><dt>カーテンの電池</dt><dd id="bat">—</dd><dt>Muse</dt><dd id="muse">—</dd><dt>Alexa / Hue 最終指示</dt><dd id="hue">—</dd><dt>Wi-Fi</dt><dd id="wifi">—</dd><dt>稼働時間</dt><dd id="up">—</dd><dt>空きメモリ</dt><dd id="heap">—</dd></dl></section>
 <section><details><summary>ショートカットから操作</summary><p>「URLの内容を取得」で <code id="url"></code> を POST し、ヘッダに X-Curtain を追加して値を 1 にします。</p><p>末尾は open、close、stop、position/50 などに変更できます。</p></details></section></div></div>
 <footer>同じLANの端末から認証なしで操作できます。信頼できるネットワークでお使いください。</footer></main>
@@ -42,11 +51,54 @@ dl{margin:8px 0 0}dt,dd{padding:6px 0}dt{float:left;color:#5d7068}dd{text-align:
 const $=i=>document.getElementById(i),put=(i,v)=>$(i).textContent=v,demo=location.protocol==='file:';
 const fmt=n=>n<0?'同期待ち':[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');
 const ago=n=>n<0?'記録なし':n<60?n+'秒前':n<3600?Math.floor(n/60)+'分前':Math.floor(n/3600)+'時間前';
-const mock={level:64,battery:87,age:12,moving:0,last:64,ble:'ACCEPTED',open:-1,close:-1,jst:512,uptime:83412,rssi:-51,muse:1,hueAge:530,heap:4567890,version:'1.4.0',armed:0};
+const mock={level:64,battery:87,age:12,moving:0,last:64,ble:'ACCEPTED',open:-1,close:-1,jst:512,uptime:83412,rssi:-51,muse:1,hueAge:530,heap:4567890,version:'1.4.3',armed:0,led:[25,0,1320,420]};
 let dirty=false,ws,lastSeen=0,upload=false,fetching=false;
 put('url',(demo?'http://curtain.local':location.origin)+'/v1/open');
+let ledDirty=false,ledSaving=false;
+function renderLed(){
+ const off=$('dark').checked;
+ $('lum').disabled=off;
+ $('night').disabled=off;
+ $('hours').hidden=off||!$('night').checked;
+ put('brightness',off?'消灯':$('lum').value+'%');
+}
+for(const id of ['lum','dark','night','from','until'])$(id).oninput=()=>{
+ ledDirty=true;renderLed();put('lightNote','未保存');
+};
+$('lightSave').onclick=async()=>{
+ if(ledSaving)return;
+ const mode=$('dark').checked?1:$('night').checked?2:0;
+ const mins=k=>$(k).value?$(k).valueAsNumber/60000:NaN;
+ let start=mins('from'),end=mins('until');
+ if(!Number.isInteger(start)||!Number.isInteger(end)||start===end){
+  if(mode===2)return put('lightNote','時刻を確認してください');
+  start=1320;end=420;
+ }
+ const values=[Number($('lum').value),mode,start,end];
+ ledSaving=true;$('lightSave').disabled=true;
+ for(const k of ['lum','dark','night','from','until'])$(k).disabled=true;
+ try{
+  if(demo)mock.led=values;
+  else await post('led/'+values.join('/'));
+  ledDirty=false;put('lightNote',demo?'模擬保存':'保存しました');
+  if(demo){ledSaving=false;show(mock);}
+ }catch{put('lightNote','保存できませんでした');}
+ finally{
+  ledSaving=false;$('lightSave').disabled=false;
+  for(const k of ['dark','from','until'])$(k).disabled=false;
+  renderLed();
+ }
+};
 function show(s){
  lastSeen=Date.now();
+ if(s.led&&!ledDirty&&!ledSaving){
+  const [percent,mode,a,b]=s.led;
+  $('lum').value=percent;
+  $('dark').checked=mode===1;$('night').checked=mode===2;
+  $('from').value=fmt(a);$('until').value=fmt(b);
+  $('lightSave').disabled=false;renderLed();
+  put('lightNote',mode===1||!percent?'消灯中':mode!==2?'通常表示':s.jst<0?'同期まで消灯':(a<b?s.jst>=a&&s.jst<b:s.jst>=a||s.jst<b)?'夜間消灯中':'夜間設定あり');
+ }
  put('link',demo?'プレビュー · 模擬値':'● 接続中');
  put('level',s.level<0?'—':s.level+'%');
  $('fabric').setAttribute('visibility',s.level<0?'hidden':'visible');

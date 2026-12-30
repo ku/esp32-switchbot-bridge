@@ -1,4 +1,6 @@
 #include "hw678.h"
+#include "esp_pm.h"
+#include "esp_wifi.h"
 #include "config_store.h"
 #include "ble_server.h"
 #include "nvs.h"
@@ -37,6 +39,19 @@ void hw678_poll(void){
 bool hw678_console(const char *s){
  if(strncmp(s,"curtain.",8))return false;
  if(!strncmp(s,"curtain.wifi ",13)){hw678_wifi_add(s+13);return true;}
+ if(!strcmp(s,"curtain.power")){
+  esp_pm_config_t cfg={0};
+  wifi_ps_type_t ps;
+  if(esp_pm_get_configuration(&cfg)!=ESP_OK || esp_wifi_get_ps(&ps)!=ESP_OK){
+   printf("@POWER WAIT\n");
+   return true;
+  }
+  printf("@POWER cpu=%d-%dMHz wifi=%s light_sleep=%d ble_sleep_config=%d\n",
+         cfg.min_freq_mhz,cfg.max_freq_mhz,
+         ps==WIFI_PS_MIN_MODEM?"MIN_MODEM":ps==WIFI_PS_NONE?"NONE":"MAX_MODEM",
+         (int)cfg.light_sleep_enable,CONFIG_BT_CTRL_MODEM_SLEEP);
+  return true;
+ }
  if(!strcmp(s,"curtain.url")){
   esp_netif_ip_info_t ip;
   if(station&&esp_netif_get_ip_info(station,&ip)==ESP_OK&&ip.ip.addr)printf("@URL http://" IPSTR "/\n",IP2STR(&ip.ip));

@@ -21,7 +21,7 @@ Web の開度は **0% が全閉、100% が全開**。基板は送受信時に Sw
 | v1.4.0 | Git タグ `v1.4.0` の `d017844`。Web・OTA 追加時点のソース |
 | v1.4.1 | Wi-Fi 認証タイムアウト時に特定のアクセスポイントへの固定を解除。実機診断に使用 |
 | **v1.4.2** | USB から Wi-Fi を追加し、成功した接続先を優先。書き込み後にアプリ全体と既存 NVS の一致を確認。起動ログで JP、Wi-Fi 接続、Muse 接続、対象登録、HTTPS 起動を確認 |
-| v1.4.3 | 省電力試験版。別ブランチ `feature/power-saving` の `d954a22` と OTA 用イメージを確認。実機での稼働や消費電力は未確認 |
+| v1.4.3 | 省電力試験版。`main` に統合済み。試験時のバイナリはタグ `v1.4.3-test` に保存。実機での稼働や消費電力は未確認 |
 
 v1.4.2 の起動確認だけでは、新しい優先 SSID への切り替え成功やブラウザからの到達までは判断できない。Alexa 開閉は以前の実機テストで成功した。運用中の版は USB で `>version` を送って確認する。
 
@@ -71,4 +71,4 @@ USB 電力計を給電ケーブルに挟み、同じ電源、設置場所、ル�
 - SDK 基点は `e09d853cb949c707c443a98f8463cd83226885dc`。公式 Docker イメージ `espressif/idf:v6.0.3`、ビルド対象 `esp32s3`、ボード `hw678-n16r8`。
 - v1.4.2 のアプリ表示は `1.4.2+ge09d853c.dirty`。SDK にローカル差分を適用したビルド。
 - v1.4.2 の `muse-gadget.bin` SHA-256 は `f10e0a51725c203e07d4c227e73b2ec7c4dd99cd23521ca8fddd22c180c07e46`。
-- 照合元は[統合版ディレクトリ](../../integration/) の `hw678-muse.patch`、`firmware/partition_table/partition-table.bin`、`firmware/SHA256.txt`、省電力試験版の `integration/POWER.md`、実機の USB ログ。
+- 照合元はタグ `v1.4.2` の `integration/` の `hw678-muse.patch`、`firmware/partition_table/partition-table.bin`、`firmware/SHA256.txt`、省電力試験版の `integration/POWER.md`、実機の USB ログ。
