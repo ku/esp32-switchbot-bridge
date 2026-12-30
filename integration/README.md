@@ -10,7 +10,7 @@ serve.py を使い [有線設定](http://127.0.0.1:8771/wifi.html) を Mac の C
 
 ## 初回の導入
 
-既存の v1.3.1 には Web 更新機能がないため初回は USB が必要です。外部給電を外し、下側の USB Single Serial だけをつなぎ、Chrome で USB を使うタブを閉じます。既存の起動スロットとパーティション表を確認し、公式 esptool で firmware/muse-gadget.bin だけを現在のアプリ領域に書き込みます。従来の初期配置は ota_0 が 0x20000、ota_1 が 0x220000 です。設定保持のため全消去や flash_args による新規導入は行いません。起動後にバージョンと登録状況を確認してください。
+既存の v1.3.1 には Web 更新機能がないため初回は USB が必要です。外部給電を外し、下側の USB Single Serial だけをつなぎ、Chrome で USB を使うタブを閉じます。既存の起動スロットとパーティション表を確認し、公式 esptool で dist/firmware/muse-gadget.bin だけを現在のアプリ領域に書き込みます。従来の初期配置は ota_0 が 0x20000、ota_1 が 0x220000 です。設定保持のため全消去や flash_args による新規導入は行いません。起動後にバージョンと登録状況を確認してください。
 
 ## 使い方
 
@@ -44,6 +44,4 @@ serve.py を使い [有線設定](http://127.0.0.1:8771/wifi.html) を Mac の C
 
 ## 再ビルドと検証
 
-Muse Gadget SDK e09d853cb949c707c443a98f8463cd83226885dc に hw678-muse.patch を適用し、依存関係を準備した公式 espressif/idf:v6.0.3 Docker で鍵のディレクトリを /sign に読み取り専用マウントし、MUSE_SDK_TOKEN_FRAGMENT を空にして esp32 で tools/board.sh hw678-n16r8 build を実行します。SDK との差分を含むためビルド表記は 1.4.0+ge09d853c.dirty です。
-
-署名、チェックサム、イメージハッシュ、パーティション表、差分適用、Web・USB の模擬テスト、C の予約・入力処理・Muse テストを確認済み。実機の BLE、時刻同期、Alexa、Muse、mDNS、OTA と復帰動作は未検証です。
+リポジトリのルートで `make build` を実行します。署名鍵と検証手順は [BUILD.md](../BUILD.md) にまとめています。

@@ -1,23 +1,25 @@
-"""Check the release patch against a local SDK checkout without touching its files."""
+"""Validate the upstream-only patch on a temporary index without writing to the SDK."""
 from pathlib import Path
-import os, subprocess, sys, tempfile
+import os
+import subprocess
+import sys
+import tempfile
 
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root.parent / 'scripts'))
+from build import BASE
+
 sdk = Path(sys.argv[1]).resolve()
-base = "e09d853cb949c707c443a98f8463cd83226885dc"
 with tempfile.TemporaryDirectory() as tmp:
     def git(*args):
         return subprocess.check_output(
-            ["git", *args], cwd=sdk,
-            env={**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")})
-    git("read-tree", base)
-    git("apply", "--cached", str(root / "hw678-muse.patch"))
-    added = set(git("diff", "--cached", "--diff-filter=A", "--name-only", base).decode().splitlines())
-    files = {p.relative_to(root).as_posix() for p in (root / "esp32").rglob("*") if p.is_file()}
-    assert files == added, files ^ added
-    for name in files:
-        assert git("show", ":" + name) == (root / name).read_bytes(), name
-    html = (root / "preview.html").read_bytes()
-    assert html == (root / "esp32/main/hw678_ui.html").read_bytes()
-    assert html in (root / "firmware/muse-gadget.bin").read_bytes()
-print("SDK patch, HW678 source files and embedded UI match")
+            ['git', *args], cwd=sdk,
+            env={**os.environ, 'GIT_INDEX_FILE': str(Path(tmp) / 'index')})
+    git('read-tree', BASE)
+    git('apply', '--cached', '--check', str(root / 'hw678-muse.patch'))
+    upstream = set(git('ls-files', 'esp32').decode().splitlines())
+    local = {p.relative_to(root).as_posix() for p in (root / 'esp32').rglob('*') if p.is_file()}
+    assert not upstream.intersection(local), 'Overlay would overwrite upstream files'
+    assert 'esp32/main/hw678_web.c' in local
+    assert (root / 'preview.html').read_bytes() == (root / 'esp32/main/hw678_ui.html').read_bytes()
+print('SDK patch, source overlay and preview checked')
