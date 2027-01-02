@@ -7,6 +7,7 @@ build prepare check verify legacy clean test-idf:
 
 test: check
 	node integration/tests/diag.cjs
+	node integration/tests/health.cjs
 	node integration/tests/token-test.mjs
 	node integration/tests/web.cjs
 	node integration/tests/wifi.cjs

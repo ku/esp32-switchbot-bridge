@@ -25,8 +25,8 @@ function line(s){
  s=s.replace(/\x1b\[[0-9;]*m/g,'').trim();
  if(!ready&&s.startsWith('@version ')){
   clearInterval(probe);
-  ready=/^@version 1\.4\.3(?:\+|$)/.test(s);clearTimeout(timer);
-  say('status',ready?'USB接続済み · v1.4.3':'この設定にはv1.4.3が必要です。');controls();
+  ready=/^@version 1\.4\.4(?:\+|$)/.test(s);clearTimeout(timer);
+  say('status',ready?'USB接続済み · v1.4.4':'この設定にはv1.4.4が必要です。');controls();
   if(ready&&!port.writable.locked)send('curtain.url').catch(disconnect);
  }
  if(/^@URL http:\/\/(?:\d{1,3}\.){3}\d{1,3}\/$/.test(s)){

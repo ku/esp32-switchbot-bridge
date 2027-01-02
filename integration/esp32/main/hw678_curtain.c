@@ -63,9 +63,9 @@ static void finish(const char *status){
 static int subscribed(uint16_t h,const struct ble_gatt_error *err,struct ble_gatt_attr *attr,void *arg){
  if(!current(arg))return 0;
  if(err->status){finish("SUBSCRIBE");return 0;}
- // Curtain 3: unified action, normal speed, 0% open, 100% closed.
+ // Curtain 3: unified action, low speed (0x01), 0% open, 100% closed.
  int a=action;
- uint8_t command[]={0x57,0x0f,0x45,0x01,0x05,0x00,0};
+ uint8_t command[]={0x57,0x0f,0x45,0x01,0x05,0x01,0};
  int len=7;
  if(a==-2){command[1]=2;len=2;}
  else if(a==-1){command[4]=0;command[5]=0xff;len=6;}

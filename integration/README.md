@@ -1,8 +1,16 @@
-# Curtain 3 · HW678 Web 1.4.3
+# Curtain 3 · HW678 Web 1.4.4
 
-[省電力設定・検証方法](POWER.md) · v1.4.0 から派生した試験版です。実機への導入は保留中です。
+[省電力設定・検証方法](POWER.md) · v1.4.3 からの USB 更新で設定保持と再接続を確認済みです。静音動作は未確認です。
 
 日本国内用 ESP32-S3 N16R8 向け。既存の Alexa / Hue、Muse の開閉、Wi-Fi JP 設定を維持する構成です。Muse の家庭内 LAN トンネル、クラウド OTA は無効です。preview.html はファイルとして開くと模擬動作し、基板には送信しません。
+
+## USB 接続診断
+
+リポジトリ直下で `python3 integration/serve.py` を実行し、Mac の Chrome で [USB 診断](http://127.0.0.1:8771/health.html) を開きます。ほかのシリアル接続を切断し、下側の USB Single Serial を選択します。診断中は設定変更、開閉、リセットを行いません。
+
+- 5 秒ごとに version、curtain.status、curtain.url を照会し、Wi-Fi と Muse の定期ログを表示します。接続前の履歴は取得できません。
+- Mac 側は curtain.local の IPv4 名前解決を 15 秒ごとに確認します。表示対象はプライベート IPv4 です。HTTP 応答は「IP で開く」で確認します。
+- 診断結果のコピーにはプライベート IP を含みます。履歴はページ内だけに保持します。
 
 ## USB での Wi-Fi 追加
 

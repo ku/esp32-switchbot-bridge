@@ -1,0 +1,7 @@
+a{color:#11614c;text-underline-offset:4px;font-size:14px}
+dl{display:grid;grid-template-columns:auto 1fr;font-size:15px;margin:18px 0 24px}
+dt,dd{padding:9px 0;border-bottom:1px solid #e8eee9}
+dt{color:#536d65}dd{text-align:right;font-weight:600;margin-left:10px;overflow-wrap:anywhere}
+#status{font-weight:700}#status[data-warn=true]{color:#884309;background:#fff2d9}
+#events{max-height:220px;overflow:auto;list-style:none;padding:0;font-variant-numeric:tabular-nums}
+#result,footer{font-size:12px}#direct{white-space:nowrap}

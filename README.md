@@ -1,12 +1,14 @@
-# HW678 Curtain 3 · v1.4.3
+# HW678 Curtain 3 · v1.4.4
 
-[省電力プロファイルと測定手順](integration/POWER.md) · 実機未検証の開発版です。
+[省電力プロファイルと測定手順](integration/POWER.md) · v1.4.4 は実機で起動を確認済みです。静音動作と消費電力は未測定です。
 
 [ビルド手順](BUILD.md) · [ハードウェア資料](docs/hardware/README.md) · [操作方法](integration/README.md) · [Web画面のプレビュー](integration/preview.html) · [基板用ソース](integration/esp32/main/)
 
 ESP32-S3 N16R8 で SwitchBot カーテン3を操作します。Alexa、Muse、LAN 内の Web 画面に対応します。LAN 操作と予約は認証なしのため、信頼できるネットワーク内で使用してください。
 
-現在の `main` は省電力対応の v1.4.3 です。実機で起動を確認した v1.4.2 はタグ `v1.4.2` とブランチ `maintenance/1.4.2` から参照できます。
+現在の `main` は省電力・静音対応の v1.4.4 です。実機で起動を確認した v1.4.2 はタグ `v1.4.2` とブランチ `maintenance/1.4.2` から参照できます。
+
+Alexa・Muse・Web・予約からの全開、全閉、途中の開度指定には、毎回 [Curtain 3 の BLE 低速指定](https://github.com/OpenWonderLabs/SwitchBotAPI-BLE/blob/latest/devicetypes/curtain3.md)（0x45 の速度 0x01）を使います。移動には時間がかかります。SwitchBot アプリや本体の設定は変更しません。
 
 ## ビルド
 

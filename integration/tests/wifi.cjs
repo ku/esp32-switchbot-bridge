@@ -9,7 +9,7 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/../setup/wifi.js','utf8'),env);
  await retry();
  assert.deepEqual(calls,['\n>version\n','\n>version\n']);
  env.line('@version 1.4.1+old');assert(get('join').disabled);
- env.line('@version 1.4.3+test');assert(!get('join').disabled);
+ env.line('@version 1.4.4+test');assert(!get('join').disabled);
  assert.equal(get('ssid').value,'Test');
  get('pass').value='short';await get('join').onclick();assert.equal(calls.length,3);
  get('pass').value='0123:456';await get('join').onclick();

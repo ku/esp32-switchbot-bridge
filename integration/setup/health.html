@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カーテンの接続診断 ｜ HW678</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="health.css">
+<body><main>
+<header><span>HW678　/　CURTAIN 3</span><span>USB 診断</span></header>
+<h1>接続を調べる</h1>
+<p>下側の USB-C を Mac につなぎ、Chrome で「USB Single Serial」を選択します。ほかの設定タブは先に切断してください。診断は読み取り専用です。</p>
+<button id="connect">USB で診断開始</button> <button id="stop" class="alt" disabled>切断</button>
+<section>
+<div id="status" role="status">未接続</div>
+<p id="hint">基板の Wi-Fi が切れていても診断できます。</p>
+<dl>
+<dt>基板の Wi-Fi</dt><dd id="wifi">—</dd>
+<dt>基板の IP</dt><dd><span id="ip">—</span> <a id="direct" hidden target="_blank" rel="noopener noreferrer">IP で開く ↗</a></dd>
+<dt>Mac の名前解決</dt><dd id="dns">—</dd>
+<dt>Muse</dt><dd id="muse">—</dd>
+<dt>カーテン登録</dt><dd id="binding">—</dd>
+<dt>ファームウェア</dt><dd id="version">—</dd>
+<dt>起動から</dt><dd id="uptime">—</dd>
+</dl>
+<button class="alt" id="refresh" disabled>再確認</button>　<a href="http://curtain.local/" target="_blank" rel="noopener noreferrer">curtain.local を開く ↗</a>
+<p>IP で開けて名前で開けない場合は、Mac の名前解決やブラウザのローカルネットワーク権限を確認してください。両方開けない場合は、同じ LAN にいるか、端末間通信が許可されているかを確認します。</p>
+</section>
+<section><h2>診断履歴</h2><p>接続後に観測した変化を最大 40 件表示します。生ログや認証情報は保存しません。</p>
+<ol id="events"></ol>
+<button id="copy" class="alt">診断結果をコピー</button> <span id="result"></span>
+</section>
+<footer>USB　/　115200 bps<span>HW678 · 読み取り専用</span></footer>
+</main><script src="health.js"></script></body></html>
